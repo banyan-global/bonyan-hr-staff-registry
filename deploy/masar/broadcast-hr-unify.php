@@ -32,7 +32,7 @@ echo 'mail_only_to=' . ($onlyTo !== '' ? $onlyTo : '(empty)') . "\n";
 $priv = function_exists('private_refs') ? private_refs() : [];
 $recips = [];
 foreach (q('SELECT ref, status, data FROM staff ORDER BY id') as $s) {
-    if (($s['status'] ?? '') !== 'approved') continue;
+    if (($s['status'] ?? '') !== 'مكتمل') continue;
     if (in_array($s['ref'], $priv, true)) continue;
     $d = json_decode((string)$s['data'], true) ?: [];
     $email = strtolower(trim((string)($d['officialEmail'] ?? '')));
