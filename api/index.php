@@ -49,6 +49,7 @@ try {
         elseif ($a === 'exportXlsx') export_xlsx();
         elseif ($a === 'zip') staff_zip();
         elseif ($a === 'cv') cv_serve();
+        elseif ($a === 'ssoCheck') sso_registered();
         elseif ($a === 'sso') sso_enter();
         else out(['ok' => true, 'service' => 'Bonyan HR · Global Staff Registry', 'v' => BHR_VERSION]);
         exit;

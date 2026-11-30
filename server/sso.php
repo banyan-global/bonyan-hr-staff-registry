@@ -114,3 +114,39 @@ function otp_lock_set(array $b): array {
     }
     return ['ok' => true, 'on' => sso_login_only()];
 }
+
+/* ===== فحص التسجيل لإظهار/إخفاء زر الموارد البشرية في مسار =====
+ * يتحقق من رمز مسار الموقّع (RSA) دون استهلاك jti ودون فتح جلسة، ثم يعيد
+ * هل صاحب البريد مسجَّل بحساب فعّال في المنصة. يُستدعى من مسار عبر الأصل (CORS). */
+function sso_verify_only(string $token): array {
+    if (!preg_match('/^[A-Za-z0-9\-_]{8,2048}\.[A-Za-z0-9\-_]{64,1024}$/', $token)) throw new HttpError('bad');
+    [$p, $sigB] = explode('.', $token, 2);
+    $sig = sso_b64url_decode($sigB);
+    if ($sig === '' || strlen($sig) < 128) throw new HttpError('sig');
+    $pub = openssl_pkey_get_public(sso_pubkey());
+    if ($pub === false) throw new HttpError('key');
+    if (openssl_verify($p, $sig, $pub, OPENSSL_ALGO_SHA256) !== 1) throw new HttpError('sig');
+    $data = json_decode(sso_b64url_decode($p), true);
+    if (!is_array($data)) throw new HttpError('bad');
+    if (($data['typ'] ?? '') !== 'sso' || ($data['aud'] ?? '') !== 'hr' || ($data['iss'] ?? '') !== 'masar') throw new HttpError('aud');
+    $now = time(); $iat = (int)($data['iat'] ?? 0); $exp = (int)($data['exp'] ?? 0);
+    if ($iat <= 0 || $exp <= 0 || $iat > $now + 30 || $exp <= $now || $exp - $iat > 120) throw new HttpError('expired');
+    $email = strtolower(trim((string)($data['sub'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new HttpError('bad');
+    $data['sub'] = $email;
+    return $data;
+}
+function sso_cors(): void {
+    $o = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+    if ($o === 'https://masarbonyan.online') { header('Access-Control-Allow-Origin: https://masarbonyan.online'); header('Vary: Origin'); }
+}
+function sso_registered(): void {
+    sso_cors();
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    if (!sso_enabled()) { echo json_encode(['ok' => true, 'registered' => false]); return; }
+    try { $d = sso_verify_only((string)($_GET['t'] ?? '')); }
+    catch (Throwable $e) { echo json_encode(['ok' => false, 'error' => $e->getMessage()]); return; }
+    $u = q1('SELECT active FROM users WHERE email=?', [(string)$d['sub']]);
+    echo json_encode(['ok' => true, 'registered' => ($u && !empty($u['active']))]);
+}
