@@ -45,6 +45,14 @@ $recips = array_values($recips);
 echo 'recipients=' . count($recips) . "\n";
 foreach ($recips as $r) { $e = $r['email']; $m = preg_replace('/^(.).*?(@.*)$/u', '$1***$2', $e); echo ' - ' . ($r['name'] ?: '(بلا اسم)') . ' · ' . $m . "\n"; }
 
+$testTo = '';
+foreach ($argv as $a) if (strpos($a, '--test=') === 0) $testTo = trim(substr($a, 7));
+if ($testTo !== '' && filter_var($testTo, FILTER_VALIDATE_EMAIL)) {
+    $recips = [['email' => $testTo, 'name' => 'أسامة جنيدي', 'ref' => 'TEST']];
+    $SEND = true;
+    echo "TEST mode → sending one copy to $testTo\n";
+}
+
 if (!$SEND) { echo "DRY_RUN — no mail sent. Re-run with --send to send.\n"; exit; }
 if ($onlyTo !== '') { fwrite(STDERR, "ABORT: mail_only_to is set ($onlyTo) — not sending to avoid one-address delivery.\n"); exit(3); }
 
