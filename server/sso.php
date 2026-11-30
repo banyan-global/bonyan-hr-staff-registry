@@ -106,7 +106,7 @@ function otp_account_allowed(array $u): bool { return is_owner($u) || (($u['role
 
 /* تبديل/قراءة الحالة — لمدير النظام فقط */
 function otp_lock_set(array $b): array {
-    require_perm('settings');
+    require_perm('settings.manage');
     if (array_key_exists('on', $b)) {
         $on = !empty($b['on']);
         kv_put('otp_restrict', $on ? '1' : '0', 0);
