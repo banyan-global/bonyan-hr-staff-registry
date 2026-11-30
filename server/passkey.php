@@ -87,6 +87,7 @@ function device_login(): array {
     if (!$c) throw new HttpError('device_expired', 401);
     $u = $c['u'];
     if ($u['locked_until'] && $u['locked_until'] > now()) throw new HttpError('locked', 429);
+    if (sso_login_only() && !otp_account_allowed($u)) throw new HttpError('use_masar', 403); /* المنسوبون: الدخول عبر مسار فقط */
     /* يتجدد رمز الجهاز مع كل دخول (المسروق القديم لا يعمل) */
     q('DELETE FROM devices WHERE id=?', [$c['d']['id']]);
     device_issue($u);
@@ -229,6 +230,7 @@ function pk_login_finish(array $b): array {
     $u = q1('SELECT * FROM users WHERE id=? AND active=1', [$row['user_id']]);
     if (!$u) throw new HttpError('passkey_unknown', 401);
     if ($u['locked_until'] && $u['locked_until'] > now()) throw new HttpError('locked', 429);
+    if (sso_login_only() && !otp_account_allowed($u)) throw new HttpError('use_masar', 403); /* المنسوبون: الدخول عبر مسار فقط */
     q('UPDATE passkeys SET sign_count=?, last_used_at=? WHERE id=?', [$ad['count'], now(), $row['id']]);
     open_session($u, 'بالبصمة');
     if (!empty($b['remember'])) device_issue($u);
