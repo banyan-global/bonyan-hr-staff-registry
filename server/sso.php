@@ -16,14 +16,22 @@ declare(strict_types=1);
 
 /* مفتاح الدخول الموحّد العام (RSA 2048) — علنيّ، يجوز وضعه هنا.
  * نصفه الخاص موجود في خصائص سكربت «مسار» (Script Property: SSO_PRIV) ويوقّع به الرمز. */
-const SSO_MASAR_PUB = "-----BEGIN PUBLIC KEY-----\n"
-    . "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkg54AL5uPImFDS6xSDZA\n"
-    . "ufzx9CZlKmhhzczGF0fIjjZ2Vn/uUQtR/lb5RTewz9NmO/7UZ1eweWaZH+ACbVaV\n"
-    . "Yjka/Q5hL0H0Lg62EyFxywPP4/dgEMtM1f9lX8IGtZKfAqBtN8TCdVHOY6vkpNeR\n"
-    . "uaZjB7QffDykjRCHf9dTh2RGu9sn/TQ8ogGMazHxyELByPpsffHp4kXBGUUlNnZA\n"
-    . "m7Zr5bjUbSN4Xbykm04LLW+37gouJw3KEHbDymkJ7rcpLp5y/vfYRH4JMMMJ37lv\n"
-    . "tPbLxSj4TOSw4Ey1bDm4f/w0VaA0g/knhGZdDCNesSnaW3Y/gcRtf+9Og6OyJA8z\n"
-    . "sQIDAQAB\n"
+const SSO_MASAR_PUB = "-----BEGIN PUBLIC KEY-----
+"
+    . "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1hL/xM3oDwWslsjOO/vo
+"
+    . "Ea/RkOl1x3WqCVQ+YFbk5jDuhxi8eHbcrRCFnDZDrN1YoxPlYn+mn2uVDCfIzOmd
+"
+    . "Oe8l/9+nlnIanLdTEzS6L+Xcq9S6txppTwNWGeKMzuVQC8SNiCS5V4yn4IN6Ue0f
+"
+    . "LG5vUneWukaIzqsTHs9TUNMxw2gDehLYk/ZRRjWeqxdWFyQQeNO/LR29LJ9XuX7F
+"
+    . "E5kjlOyc9c2IFlWQXFM3lnjaWOiwYG6uZCQOTG7zL6OeWv1WcceD+fFcMl5wUiZz
+"
+    . "N2mTD/toDswXCqU+BC3vesDVeRVRiRmR1bZazBu69HsK5CNZXwkWYPUrxRzwkJ8B
+"
+    . "DwIDAQAB
+"
     . "-----END PUBLIC KEY-----";
 
 /* المفتاح العام الفعّال (يسمح بتجاوزه من الإعدادات عند تدوير مفاتيح مسار) */
