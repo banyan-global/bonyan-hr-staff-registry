@@ -1374,12 +1374,15 @@ P.copy = '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A
 P.phone = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>';
 /* ---------- smart select: search inside the list, groups, descriptions, counts ---------- */
 var SSEL = {};
-function ssel(id, opts, val, ph, onPick, label, pre) {
-  SSEL[id] = { opts: opts, onPick: onPick };
-  var cur = opts.filter(function (o) { return o.v === val; })[0], on = !!(cur && cur.v);
-  /* pre: عنوان صغير داخل الزر (نمط شريط التصفية) — «الجهة · الكل» */
-  return '<div class="ssel' + (pre ? ' fsel' : '') + (pre && on ? ' on' : '') + '" data-ss="' + id + '"><button type="button" class="ss-btn" id="' + id + '" aria-haspopup="listbox" aria-expanded="false" aria-label="' + esc(label || ph) + '">' +
-    (pre ? '<small class="pre">' + esc(pre) + '</small>' : '') + (cur && cur.c ? '<i class="dot" style="background:' + cur.c + '"></i>' : '') + '<span class="' + (on ? '' : 'ph') + '">' + esc(cur ? cur.n : ph) + '</span>' + ic('chev') + '</button></div>';
+function ssel(id, opts, val, ph, onPick, label, pre, multi) {
+  var sel = multi ? String(val || '').split(',').filter(Boolean) : null;
+  SSEL[id] = { opts: opts, onPick: onPick, multi: !!multi, sel: sel, ph: ph };
+  var cur = multi ? null : opts.filter(function (o) { return o.v === val; })[0];
+  var on = multi ? sel.length > 0 : !!(cur && cur.v);
+  var txt = multi ? (sel.length ? opts.filter(function (o) { return sel.indexOf(o.v) > -1; }).map(function (o) { return o.n; }).join('، ') : ph) : (cur ? cur.n : ph);
+  /* pre: عنوان صغير داخل الزر (نمط شريط التصفية) — «الجهة · الكل» · multi: اختيار متعدّد */
+  return '<div class="ssel' + (multi ? ' msel' : '') + (pre ? ' fsel' : '') + (pre && on ? ' on' : '') + '" data-ss="' + id + '"><button type="button" class="ss-btn" id="' + id + '" aria-haspopup="listbox" aria-expanded="false"' + (multi ? ' aria-multiselectable="true"' : '') + ' aria-label="' + esc(label || ph) + '">' +
+    (pre ? '<small class="pre">' + esc(pre) + '</small>' : '') + (cur && cur.c ? '<i class="dot" style="background:' + cur.c + '"></i>' : '') + '<span class="' + (on ? '' : 'ph') + '">' + esc(txt) + '</span>' + ic('chev') + '</button></div>';
 }
 /* ---------- شريط التصفية الموحّد: بحث + قوائم + شرائح المرشحات النشطة ---------- */
 function fsearch(id, val, ph, label) {
@@ -1406,21 +1409,27 @@ function ssOpen(box) {
   var id = box.dataset.ss, S = SSEL[id]; if (!S) return;
   var btn = box.querySelector('.ss-btn'), pop = document.createElement('div'), many = S.opts.length > 7;
   pop.className = 'ss-pop'; pop.setAttribute('role', 'listbox');
-  pop.innerHTML = (many ? '<div class="ss-q">' + ic('search') + '<input type="search" placeholder="ابحث في القائمة" aria-label="ابحث في القائمة"></div>' : '') + '<div class="ss-list"></div>';
+  pop.innerHTML = (many ? '<div class="ss-q">' + ic('search') + '<input type="search" placeholder="ابحث في القائمة" aria-label="ابحث في القائمة"></div>' : '') + '<div class="ss-list"></div>' + (S.multi ? '<div class="ss-foot"><button type="button" class="ss-done">' + ic('check') + 'تم</button></div>' : '');
   box.appendChild(pop); btn.setAttribute('aria-expanded', 'true'); box.classList.add('open');
   var list = pop.querySelector('.ss-list'), q = pop.querySelector('input'), act = -1;
   function draw() {
     var t = q ? q.value.trim().toLowerCase() : '', g = null, h = '', items = S.opts.filter(function (o) { return !t || (o.n + ' ' + (o.d || '') + ' ' + o.v).toLowerCase().indexOf(t) >= 0; });
     items.forEach(function (o, i) {
       if (o.g && o.g !== g) { h += '<div class="ss-g">' + esc(o.g) + '</div>'; g = o.g; }
-      h += '<button type="button" role="option" class="ss-o' + (i === act ? ' act' : '') + '" data-i="' + S.opts.indexOf(o) + '" aria-selected="' + (btn.textContent === o.n) + '">' + (o.c ? '<i class="dot" style="background:' + o.c + '"></i>' : o.ic ? ic(o.ic) : '') +
-        '<span><b>' + esc(o.n) + '</b>' + (o.d ? '<small>' + esc(o.d) + '</small>' : '') + '</span>' + (o.k != null ? '<em>' + o.k + '</em>' : '') + '</button>';
+      var isSel = S.multi ? S.sel.indexOf(o.v) > -1 : (btn.textContent === o.n);
+      h += '<button type="button" role="option" class="ss-o' + (i === act ? ' act' : '') + '" data-i="' + S.opts.indexOf(o) + '" aria-selected="' + isSel + '">' + (o.c ? '<i class="dot" style="background:' + o.c + '"></i>' : o.ic ? ic(o.ic) : '') +
+        '<span><b>' + esc(o.n) + '</b>' + (o.d ? '<small>' + esc(o.d) + '</small>' : '') + '</span>' + (S.multi ? '<span class="ss-ck">' + (isSel ? ic('check') : '') + '</span>' : (o.k != null ? '<em>' + o.k + '</em>' : '')) + '</button>';
     });
     list.innerHTML = h || '<div class="ss-none">لا نتائج</div>';
     list.querySelectorAll('.ss-o').forEach(function (b) { b.onmousedown = function (e) { e.preventDefault(); pick(+b.dataset.i); }; });
     return items;
   }
-  function pick(i) { var o = S.opts[i]; ssClose(); if (S.onPick) S.onPick(o.v, o); }
+  function pick(i) { var o = S.opts[i];
+    if (S.multi) { var x = S.sel.indexOf(o.v); if (x > -1) S.sel.splice(x, 1); else S.sel.push(o.v); S.sel.sort(); S.sel.reverse();
+      var sp = btn.querySelector('span'); if (sp) { sp.textContent = S.sel.length ? S.opts.filter(function (p) { return S.sel.indexOf(p.v) > -1; }).map(function (p) { return p.n; }).join('، ') : S.ph; sp.className = S.sel.length ? '' : 'ph'; }
+      if (S.onPick) S.onPick(S.sel.join(','), S.sel); draw(); return; }
+    ssClose(); if (S.onPick) S.onPick(o.v, o); }
+  var done = pop.querySelector('.ss-done'); if (done) done.onmousedown = function (e) { e.preventDefault(); ssClose(); render(); };
   var items = draw();
   if (q) { q.focus(); q.oninput = function () { act = -1; items = draw(); }; }
   else { var f = list.querySelector('.ss-o'); if (f) f.focus(); }
@@ -1809,7 +1818,6 @@ function rwBind() {
     RW.i = 1; rwPrefill(); render(); rwTop();
   }; });
   f.querySelectorAll('[data-rwseg]').forEach(function (b) { b.onclick = function () { rwSync(); RW.d[b.dataset.rwseg] = b.dataset.v; RW.err = ''; render(); }; });
-  f.querySelectorAll('[data-rwmonth]').forEach(function (b) { b.onclick = function () { rwSync(); var k = b.dataset.rwmonth, v = b.dataset.v, a = String(RW.d[k] || '').split(',').filter(Boolean), i = a.indexOf(v); if (i > -1) a.splice(i, 1); else a.push(v); a.sort(); a.reverse(); RW.d[k] = a.join(','); RW.err = ''; render(); }; });
   f.querySelectorAll('[data-rwck]').forEach(function (c) { c.onchange = function () { RW.d[c.dataset.rwck] = c.checked; }; });
   f.querySelectorAll('input[type=date][data-rw],input[type=month][data-rw]').forEach(function (c) { c.onchange = function () { rwSync(); softRender(); }; });
   /* الوقت والأرقام: تحديث الحساب فقط دون إعادة رسم الصفحة، حتى لا يضيع المؤشر أثناء الكتابة */
@@ -3342,8 +3350,8 @@ function rwSchemaBody() {
     else if (kind === 'time') h += rwField(id, lab, rwIn(k, 'time', '', ' dir="ltr" step="300"'), req);
     else if (kind === 'month') { var now = ymNow(), ms = []; for (var i = 0; i < 12; i++) ms.push(ymAdd(now, RW.type === 'dues' ? -i : i));
       h += '<div class="fld"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label>' + ssel(id, ms.map(function (m) { return { v: m, n: fmonth(m), ic: 'calendar' }; }), d[k] || '', 'اختر الشهر', function (v) { rwSync(); RW.d[k] = v; RW.err = ''; render(); }, lab) + '</div>'; }
-    else if (kind === 'months') { var nm = ymNow(), mo = [], sl = String(d[k] || '').split(',').filter(Boolean); for (var mi = 0; mi < 12; mi++) mo.push(ymAdd(nm, -mi));
-      h += '<div class="fld wide"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label><div class="mchips" role="group" aria-label="' + esc(lab) + '">' + mo.map(function (m) { var on = sl.indexOf(m) > -1; return '<button type="button" class="mchip' + (on ? ' on' : '') + '" data-rwmonth="' + k + '" data-v="' + m + '" aria-pressed="' + on + '">' + fmonth(m) + '</button>'; }).join('') + '</div><small class="mu mchint">' + (sl.length ? 'المحدَّد: ' + sl.map(fmonth).join('، ') : 'اختر شهرًا أو أكثر (اختياري)') + '</small></div>'; }
+    else if (kind === 'months') { var nm = ymNow(), mo = []; for (var mi = 0; mi < 12; mi++) mo.push(ymAdd(nm, -mi));
+      h += '<div class="fld"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label>' + ssel(id, mo.map(function (m) { return { v: m, n: fmonth(m), ic: 'calendar' }; }), d[k] || '', 'اختر شهرًا أو أكثر', function (v) { RW.d[k] = v; RW.err = ''; }, lab, '', true) + '</div>'; }
     else if (kind === 'int' || kind === 'money' || kind === 'num') h += rwField(id, lab, rwIn(k, 'text', opt ? (kind !== 'int' ? 'مثال: ' + Math.max(opt[0], 1000) : 'من ' + opt[0] + ' إلى ' + opt[1]) : '', ' dir="ltr" inputmode="' + (kind === 'int' ? 'numeric' : 'decimal') + '" data-rwlive="1" data-num="1" autocomplete="off"'), req);
     else if (kind === 'reqref') { var ro = rwRefOpts(opt || []);
       h += '<div class="fld wide"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label>' + (ro.length ? ssel(id, [{ v: '', n: 'بدون ربط', ic: 'x' }].concat(ro), d[k] || '', 'اختر الإجازة أو المهمة التي عدت منها', function (v) { rwSync(); RW.d[k] = v; RW.err = ''; render(); }, lab)
