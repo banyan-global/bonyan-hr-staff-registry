@@ -1751,7 +1751,7 @@ function rwBody() {
       rwFields().forEach(function (f) { var v = d[f[0]]; if (['fromCountry', 'fromCity', 'toCountry', 'toCity', 'from', 'to', 'family', 'companions'].indexOf(f[0]) > -1 || v === '' || v == null) return; rows.push([f[1], f[2] === 'money' ? n(+v) + ' ر.س' : esc(v)]); });
       var cmps = d.family === CMP_YES ? cmpList() : [];
       rows.push(['المرافقون من الأسرة', cmps.length ? cmps.map(function (p) { return '<div>' + esc(p.name || '') + ' · ' + esc(p.rel || '') + (cmpAge(p.birth) ? ' · ' + cmpAge(p.birth) : '') + ' · <span class="ltr">' + esc(p.doc || '') + '</span></div>'; }).join('') : 'لا يوجد']); }
-    else rwFields().forEach(function (f) { var v = d[f[0]]; if (v === '' || v == null || (RW.type === 'dues' && f[0] === 'cur')) return; if (f[2] === 'seg' && v === 'أخرى' && d[f[0] + 'Other']) v = 'أخرى: ' + d[f[0] + 'Other']; rows.push([f[1], f[2] === 'file' ? ic('check') + ' مرفق' + (d[f[0] + 'Name'] ? ' (' + esc(d[f[0] + 'Name']) + ')' : '') : f[2] === 'num' ? n(+v) + ' ' + esc(d.cur === 'أخرى' ? d.curOther || '' : d.cur || '') : f[2] === 'date' ? fdx(pdate(v)) : f[2] === 'money' ? n(+v) + ' ر.س' : f[2] === 'month' ? fmonth(v) : f[2] === 'time' || f[2] === 'reqref' ? '<span class="ltr">' + esc(v) + '</span>' : esc(v)]); });
+    else rwFields().forEach(function (f) { var v = d[f[0]]; if (v === '' || v == null || (RW.type === 'dues' && f[0] === 'cur')) return; if (f[2] === 'seg' && v === 'أخرى' && d[f[0] + 'Other']) v = 'أخرى: ' + d[f[0] + 'Other']; rows.push([f[1], f[2] === 'file' ? ic('check') + ' مرفق' + (d[f[0] + 'Name'] ? ' (' + esc(d[f[0] + 'Name']) + ')' : '') : f[2] === 'num' ? n(+v) + ' ' + esc(d.cur === 'أخرى' ? d.curOther || '' : d.cur || '') : f[2] === 'date' ? fdx(pdate(v)) : f[2] === 'money' ? n(+v) + ' ر.س' : f[2] === 'month' ? fmonth(v) : f[2] === 'months' ? fmonths(v) : f[2] === 'time' || f[2] === 'reqref' ? '<span class="ltr">' + esc(v) + '</span>' : esc(v)]); });
     var ex = rwExtra(); if (ex) rows.push(['', ex]);
     var sp2 = ((formsData() || {}).sups || []).filter(function (x) { return x.id === d.supervisor; })[0]; if (sp2) rows.push(['المسؤول المباشر', esc(sp2.name)]); }
   return kvHTML(rows) + '<label class="consent"><input type="checkbox" id="rwAgree"' + (RW.d.agree ? ' checked' : '') + '><span>أقر بصحة البيانات' + (RW.type === 'leave' ? '، وأتعهد بالعودة إلى العمل في اليوم التالي لانتهاء الإجازة وإبلاغ مديري بأي طارئ' : RW.type === 'travel' ? '، وأتعهد بتقديم إشعار المباشرة عند عودتي من المهمة' : '') + '.</span></label>';
@@ -1809,6 +1809,7 @@ function rwBind() {
     RW.i = 1; rwPrefill(); render(); rwTop();
   }; });
   f.querySelectorAll('[data-rwseg]').forEach(function (b) { b.onclick = function () { rwSync(); RW.d[b.dataset.rwseg] = b.dataset.v; RW.err = ''; render(); }; });
+  f.querySelectorAll('[data-rwmonth]').forEach(function (b) { b.onclick = function () { rwSync(); var k = b.dataset.rwmonth, v = b.dataset.v, a = String(RW.d[k] || '').split(',').filter(Boolean), i = a.indexOf(v); if (i > -1) a.splice(i, 1); else a.push(v); a.sort(); a.reverse(); RW.d[k] = a.join(','); RW.err = ''; render(); }; });
   f.querySelectorAll('[data-rwck]').forEach(function (c) { c.onchange = function () { RW.d[c.dataset.rwck] = c.checked; }; });
   f.querySelectorAll('input[type=date][data-rw],input[type=month][data-rw]').forEach(function (c) { c.onchange = function () { rwSync(); softRender(); }; });
   /* الوقت والأرقام: تحديث الحساب فقط دون إعادة رسم الصفحة، حتى لا يضيع المؤشر أثناء الكتابة */
@@ -3306,6 +3307,7 @@ P.door = '<path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h8A1.5 1.5 0 0 1 16 4.5V21M3 21h
 P.book = '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15ZM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7.5h8M8 11h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
 
 function fmonth(ym) { var p = String(ym || '').split('-'); return p.length === 2 ? fd(new Date(+p[0], +p[1] - 1, 1), { month: 'long', year: 'numeric' }) : (ym || ''); }
+function fmonths(csv) { return String(csv || '').split(',').filter(Boolean).map(fmonth).join('، '); }
 function ymAdd(ym, k) { var p = ym.split('-'), d = new Date(+p[0], +p[1] - 1 + k, 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
 function tmins(t) { var m = /^(\d{2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }
 
@@ -3340,6 +3342,8 @@ function rwSchemaBody() {
     else if (kind === 'time') h += rwField(id, lab, rwIn(k, 'time', '', ' dir="ltr" step="300"'), req);
     else if (kind === 'month') { var now = ymNow(), ms = []; for (var i = 0; i < 12; i++) ms.push(ymAdd(now, RW.type === 'dues' ? -i : i));
       h += '<div class="fld"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label>' + ssel(id, ms.map(function (m) { return { v: m, n: fmonth(m), ic: 'calendar' }; }), d[k] || '', 'اختر الشهر', function (v) { rwSync(); RW.d[k] = v; RW.err = ''; render(); }, lab) + '</div>'; }
+    else if (kind === 'months') { var nm = ymNow(), mo = [], sl = String(d[k] || '').split(',').filter(Boolean); for (var mi = 0; mi < 12; mi++) mo.push(ymAdd(nm, -mi));
+      h += '<div class="fld wide"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label><div class="mchips" role="group" aria-label="' + esc(lab) + '">' + mo.map(function (m) { var on = sl.indexOf(m) > -1; return '<button type="button" class="mchip' + (on ? ' on' : '') + '" data-rwmonth="' + k + '" data-v="' + m + '" aria-pressed="' + on + '">' + fmonth(m) + '</button>'; }).join('') + '</div><small class="mu mchint">' + (sl.length ? 'المحدَّد: ' + sl.map(fmonth).join('، ') : 'اختر شهرًا أو أكثر (اختياري)') + '</small></div>'; }
     else if (kind === 'int' || kind === 'money' || kind === 'num') h += rwField(id, lab, rwIn(k, 'text', opt ? (kind !== 'int' ? 'مثال: ' + Math.max(opt[0], 1000) : 'من ' + opt[0] + ' إلى ' + opt[1]) : '', ' dir="ltr" inputmode="' + (kind === 'int' ? 'numeric' : 'decimal') + '" data-rwlive="1" data-num="1" autocomplete="off"'), req);
     else if (kind === 'reqref') { var ro = rwRefOpts(opt || []);
       h += '<div class="fld wide"><label>' + lab + (req ? ' <i class="rq">*</i>' : '') + '</label>' + (ro.length ? ssel(id, [{ v: '', n: 'بدون ربط', ic: 'x' }].concat(ro), d[k] || '', 'اختر الإجازة أو المهمة التي عدت منها', function (v) { rwSync(); RW.d[k] = v; RW.err = ''; render(); }, lab)

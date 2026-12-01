@@ -67,7 +67,7 @@ const REQ_SCHEMA = [
     /* مستحقات مالية: ما يطالب به الموظف من راتب أو بدل أو مكافأة أو تعويض، بالمبلغ والعملة والفترة */
     'dues' => [['kind', 'نوع المستحق', 'seg', 1, ['راتب متأخر أو ناقص', 'بدل سكن أو نقل أو اتصال', 'مكافأة أو حافز', 'عمل إضافي غير مصروف', 'تعويض عن مصروفات', 'مستحقات نهاية الخدمة', 'أخرى']],
         ['amount', 'المبلغ المطالب به', 'num', 1, [1, 10000000]], ['cur', 'العملة', 'seg', 1, ['ريال سعودي', 'روبية إندونيسية', 'دولار أمريكي', 'أخرى']],
-        ['month', 'عن شهر', 'month', 0], ['method', 'طريقة الصرف المفضلة', 'seg', 0, ['مع الراتب القادم', 'تحويل بنكي مستقل']],
+        ['month', 'عن شهر أو أكثر', 'months', 0], ['method', 'طريقة الصرف المفضلة', 'seg', 0, ['مع الراتب القادم', 'تحويل بنكي مستقل']],
         ['file', 'مستند داعم (فاتورة أو كشف)', 'file', 0], ['details', 'تفاصيل المطالبة وسببها', 'area', 1, [5, 1500]]]
 ];
 /* مسار الاعتماد الافتراضي لكل نوع: [نوع الخطوة، القيمة، اسم الخطوة]
@@ -151,6 +151,7 @@ function req_clean_schema(string $type, array $d, string $ref = ''): array {
         if ($kind === 'date') $v = req_date($v);
         elseif ($kind === 'time') $v = req_mins(trim((string)$v)) === null ? '' : trim((string)$v);
         elseif ($kind === 'month') $v = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', trim((string)$v)) ? trim((string)$v) : '';
+        elseif ($kind === 'months') { $ok = []; foreach (array_filter(array_map('trim', explode(',', to_ascii_digits((string)$v)))) as $p) if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $p) && !in_array($p, $ok, true)) $ok[] = $p; rsort($ok); $v = implode(',', array_slice($ok, 0, 12)); }
         elseif ($kind === 'int' || $kind === 'money' || $kind === 'num') {
             $raw = str_replace(['٫', '٬', ','], ['.', '', ''], trim(to_ascii_digits((string)$v)));
             if ($raw !== '' && !preg_match($kind === 'int' ? '/^\d+$/' : '/^\d+(\.\d+)?$/', $raw)) throw new HttpError('اكتب ' . $lab . ' بالأرقام فقط');
@@ -626,6 +627,8 @@ function req_t12(string $v): string {
     if (!preg_match('/^(\d{1,2}):(\d{2})/', $v, $m)) return $v;
     $h = (int)$m[1]; return (($h % 12) ?: 12) . ':' . $m[2] . ' ' . ($h >= 12 ? 'م' : 'ص');
 }
+/* اسم الشهر الميلادي بالعربية من YYYY-MM */
+function req_month_ar(string $ym): string { static $M = ['01' => 'يناير', '02' => 'فبراير', '03' => 'مارس', '04' => 'أبريل', '05' => 'مايو', '06' => 'يونيو', '07' => 'يوليو', '08' => 'أغسطس', '09' => 'سبتمبر', '10' => 'أكتوبر', '11' => 'نوفمبر', '12' => 'ديسمبر']; return preg_match('/^(\d{4})-(\d{2})$/', $ym, $m) ? (($M[$m[2]] ?? $m[2]) . ' ' . $m[1]) : $ym; }
 function req_summary(array $r): string {
     $d = json_decode($r['data'], true) ?: [];
     if ($r['type'] === 'leave') return 'إجازة ' . leave_kind_norm((string)($d['kind'] ?? '')) . ' · ' . ar_days((int)($d['days'] ?? 0)) . ' · من ' . ($d['from'] ?? '') . ' إلى ' . ($d['to'] ?? '');
@@ -691,6 +694,7 @@ function req_view_rows(array $r): array {
             if ($f[2] === 'area') continue;
             if ($f[2] === 'time') { $o[] = [$f[1], req_t12((string)$v)]; continue; }
             if ($f[2] === 'seg' && $v === 'أخرى' && ($d[$f[0] . 'Other'] ?? '') !== '') $v = 'أخرى: ' . $d[$f[0] . 'Other'];
+            if ($f[2] === 'months') $v = implode('، ', array_map('req_month_ar', array_filter(explode(',', (string)$v))));
             $o[] = [$f[1], (string)$v, in_array($f[2], ['date', 'month', 'reqref'], true) ? 1 : 0];
         }
         if ($t === 'perm' || $t === 'ot') $o[] = ['المدة', req_hours((int)($d['mins'] ?? 0))];

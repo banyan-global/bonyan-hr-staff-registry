@@ -2451,6 +2451,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .rfrow .rfdel .i { width: 16px; height: 16px; }
 .btn.rfadd { margin-top: 10px; width: 100%; border-style: dashed; color: var(--gold-ink); justify-content: center; }
 @media (max-width: 620px) { .rfrow { grid-template-columns: 1fr auto; } .rfrow .rfsel { grid-column: 1 / -1; } }
+/* اختيار أكثر من شهر في المطالبة المالية */
+.mchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mchip { border: 1.5px solid var(--line); background: var(--soft); color: var(--mute); border-radius: 11px; padding: 8px 13px; font: 700 13px var(--f); cursor: pointer; }
+.mchip:hover { color: var(--ink); border-color: var(--gold-d); }
+.mchip.on { border-color: var(--gold-d); background: var(--gold-wash); color: var(--gold-ink); box-shadow: inset 0 0 0 1px var(--gold-d); }
+.mchint { display: block; margin-top: 8px; }
 /* لوحة التنبيهات */
 .bellwrap #ntf { width: 380px; max-width: calc(100vw - 24px); padding: 0; overflow: hidden; border-radius: 20px; }
 .nfh { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line-2); }
