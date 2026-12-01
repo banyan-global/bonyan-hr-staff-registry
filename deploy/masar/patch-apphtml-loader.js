@@ -19,10 +19,10 @@ var MARK = 'MX_LOGIN_LOADER_v1';
 var GATED =
   '<script>/*' + MARK + '*/(function(){try{' +
   "if(location.search.indexOf('mxlogin=1')>-1)sessionStorage.setItem('mxlogin','1');" +
-  "if(sessionStorage.getItem('mxlogin')==='1'){var s=document.createElement('script');s.src='/assets/masar-login-patch.js?v=1';s.defer=true;document.body.appendChild(s);}" +
+  "if(sessionStorage.getItem('mxlogin')==='1'){var s=document.createElement('script');s.src='/assets/masar-login-patch.js?v=2';s.defer=true;(document.head||document.documentElement).appendChild(s);}" +
   '}catch(e){}})();</script>';
 var LIVE =
-  '<script>/*' + MARK + '*/(function(){try{var s=document.createElement(\'script\');s.src=\'/assets/masar-login-patch.js?v=1\';s.defer=true;document.body.appendChild(s);}catch(e){}})();</script>';
+  '<script>/*' + MARK + '*/(function(){try{var s=document.createElement(\'script\');s.src=\'/assets/masar-login-patch.js?v=2\';s.defer=true;(document.head||document.documentElement).appendChild(s);}catch(e){}})();</script>';
 
 if (mode === 'check') {
   console.log('present=' + (src.indexOf(MARK) >= 0));
