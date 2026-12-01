@@ -319,6 +319,28 @@ function pay_confirm(array $b): array {
     if ($n) audit_log($scope === 'refs' && count($rows) === 1 ? $rows[0]['ref'] : '', $undo ? 'التراجع عن تأكيد صرف رواتب' : 'تأكيد صرف رواتب', $mn . ' · ' . $n . ' منسوب' . ($scope === 'entity' ? ' · ' . ($b['entity'] ?? '') : ($scope === 'all' ? ' · الكل' : '')), hrp_label($u));
     return ['ok' => true, 'count' => $n, 'rows' => pay_conf_rows($u, $ym)];
 }
+/* إزالة توقيع منسوب لشهرٍ ثم إعادة إرسال طلب التوقيع له ليوقّع بنفسه — بزرّ واحد لحساب النظام */
+function pay_sign_reset(array $b): array {
+    $u = require_perm('settings.manage'); $ym = fin_ym($b['month'] ?? '');
+    if ($ym >= date('Y-m')) throw new HttpError('لا يمكن تعديل توقيع شهر لم ينتهِ بعد');
+    $ref = (string)($b['ref'] ?? ''); if ($ref === '') throw new HttpError('حدّد المنسوب');
+    $rows = pay_conf_rows($u, $ym); $r = null; foreach ($rows as $x) if ($x['ref'] === $ref) { $r = $x; break; }
+    if (!$r) throw new HttpError('المنسوب غير موجود في كشف هذا الشهر', 404);
+    if (empty($r['conf'])) throw new HttpError('لا يوجد توقيع لإزالته لهذا الشهر');
+    q('DELETE FROM pay_confirm WHERE ym=? AND ref=?', [$ym, $ref]);
+    $sent = 0; $noMail = 0;
+    if (!empty($r['mail'])) {
+        $remindAt = date('Y-m-d H:i:s', strtotime('+1 day'));
+        $ex = q1("SELECT id FROM pay_signreq WHERE ym=? AND ref=?", [$ym, $ref]);
+        if ($ex) q("UPDATE pay_signreq SET status='pending', sent_at=?, sent_by=?, reminded=0, remind_at=?, done_at=NULL WHERE id=?", [now(), hrp_label($u), $remindAt, $ex['id']]);
+        else q("INSERT INTO pay_signreq (ym, ref, status, sent_at, sent_by, reminded, remind_at) VALUES (?,?, 'pending', ?,?,0,?)", [$ym, $ref, now(), hrp_label($u), $remindAt]);
+        $to = hrp_staff_mail($ref); if ($to) note_add($to, 'طلب توقيع استلام راتب ' . fin_mn($ym), 'يرجى تأكيد استلامك راتب ' . fin_mn($ym) . ' من «سجلي المالي ← الرواتب».', '', 'warn');
+        defer_after(function () use ($ref, $ym) { pay_signreq_mail($ref, $ym, false); });
+        $sent = 1;
+    } else $noMail = 1;
+    audit_log($ref, 'إزالة توقيع وإعادة إرسال طلب التوقيع', fin_mn($ym) . ($sent ? ' · أُرسل الطلب للمنسوب' : ' · لا بريد مسجّل'), hrp_label($u));
+    return ['ok' => true, 'sent' => $sent, 'noMail' => $noMail, 'rows' => pay_conf_rows($u, $ym)];
+}
 /* جوهر توقيع الرواتب بأثر رجعي — من بداية دوام كل منسوب حتى شهر الحدّ. يستدعيه زر الإدارة والتسجيل التلقائي معًا */
 function pay_sign_core(string $through, string $byEmail, string $byName, string $kind, string $note, array $hide = [], string $scope = 'all', array $refs = [], string $ent = '', bool $notify = true): array {
     if ($through >= date('Y-m')) $through = date('Y-m', strtotime(date('Y-m-01') . ' -1 month')); /* لا يُوقَّع الشهر الجاري قبل انتهائه */
