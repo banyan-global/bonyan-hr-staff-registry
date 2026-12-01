@@ -16,13 +16,16 @@ var mode = process.argv[3] || 'apply';
 if (!file) { console.error('ERR no file'); process.exit(2); }
 var src = fs.readFileSync(file, 'utf8');
 var MARK = 'MX_LOGIN_LOADER_v1';
+/* The app rebuilds the DOM on boot and can drop a script appended during parse,
+   so we append AFTER window load (and keep re-adding if removed). */
+var ADD = "function mxAdd(){if(document.getElementById('mxLoginPatchTag'))return;var s=document.createElement('script');s.id='mxLoginPatchTag';s.src='/assets/masar-login-patch.js?v=3';(document.head||document.documentElement).appendChild(s);}function mxArm(){mxAdd();var n=0,iv=setInterval(function(){n++;if(!window.__MX_LOGIN_PATCH__)mxAdd();if(window.__MX_LOGIN_PATCH__||n>20)clearInterval(iv);},400);}if(document.readyState==='complete')mxArm();else window.addEventListener('load',mxArm);";
 var GATED =
   '<script>/*' + MARK + '*/(function(){try{' +
   "if(location.search.indexOf('mxlogin=1')>-1)sessionStorage.setItem('mxlogin','1');" +
-  "if(sessionStorage.getItem('mxlogin')==='1'){var s=document.createElement('script');s.src='/assets/masar-login-patch.js?v=2';s.defer=true;(document.head||document.documentElement).appendChild(s);}" +
+  "if(sessionStorage.getItem('mxlogin')!=='1')return;" + ADD +
   '}catch(e){}})();</script>';
 var LIVE =
-  '<script>/*' + MARK + '*/(function(){try{var s=document.createElement(\'script\');s.src=\'/assets/masar-login-patch.js?v=2\';s.defer=true;(document.head||document.documentElement).appendChild(s);}catch(e){}})();</script>';
+  '<script>/*' + MARK + '*/(function(){try{' + ADD + '}catch(e){}})();</script>';
 
 if (mode === 'check') {
   console.log('present=' + (src.indexOf(MARK) >= 0));
