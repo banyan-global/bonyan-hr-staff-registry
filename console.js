@@ -736,7 +736,7 @@ function ntfItems() {
   if (role === 'staff') {
     if (!ME) return out;
     ME.docs.filter(function (d) { return d.days <= 60; }).forEach(function (d) { out.push([d.days < 0 ? 'garnet' : 'gold', 'pass', d.t + ': ' + dl(d.days), d.exp ? 'تاريخ الانتهاء ' + fd(d.exp) + '. حدّث الوثيقة من «تحديث بياناتي».' : '', '', 'myfile']); });
-    myRows().filter(function (r) { return r.status !== 'pending' && r.status !== 'cancelled' && Date.now() - pdt(r.updatedAt) < 14 * DAY; }).slice(0, 3).forEach(function (r) { out.push([r.status === 'approved' ? 'emerald' : 'garnet', r.status === 'approved' ? 'check' : 'alert', (r.status === 'approved' ? 'اعتُمد طلبك ' : 'لم يُعتمد طلبك ') + r.no, reqSum(r), '', 'myreq']); });
+    myRows().filter(function (r) { return r.status !== 'pending' && r.status !== 'cancelled' && Date.now() - pdt(r.updatedAt) < 14 * DAY; }).slice(0, 3).forEach(function (r) { out.push([r.status === 'approved' ? 'emerald' : r.status === 'closed' ? 'sapphire' : 'garnet', r.status === 'approved' ? 'check' : r.status === 'closed' ? 'stamp' : 'alert', (r.status === 'approved' ? 'اعتُمد طلبك ' : r.status === 'closed' ? 'أُغلق طلبك إداريًا ' : 'لم يُعتمد طلبك ') + r.no, reqSum(r), '', 'myreq']); });
     if (ME.miss.length) out.push(['amethyst', 'alert', 'ينقص ملفك: ' + ME.miss.slice(0, 2).join('، ') + (ME.miss.length > 2 ? ' وغيرها' : ''), 'أكملها من «تحديث بياناتي»', '', 'myfile']);
     return out;
   }
@@ -1571,7 +1571,7 @@ function rwFields(t) { var f = formOf(t || RW.type); return f && f.fields ? f.fi
 var LKINDS = ['اعتيادية (سنوية)', 'تعويضية', 'مرضية', 'دراسة / تدريب', 'طارئة (اضطرارية)', 'أمومة', 'حج', 'زواج', 'وفاة قريب', 'بدون راتب', 'أخرى'];
 function myRows() { return reqRows().filter(function (r) { return r.mine !== false && (role === 'staff' || (ME && r.ref === ME.ref)); }); }
 function apprRows() { return reqRows().filter(function (r) { return r.mine === false; }); }
-var RST = { pending: ['warn', 'قيد الإجراء'], returned: ['warn', 'بانتظار تعديل الموظف'], approved: ['ok', 'معتمد'], rejected: ['bad', 'مرفوض'], cancelled: ['mute', 'ملغى'] };
+var RST = { pending: ['warn', 'قيد الإجراء'], returned: ['warn', 'بانتظار تعديل الموظف'], approved: ['ok', 'معتمد'], rejected: ['bad', 'مرفوض'], cancelled: ['mute', 'ملغى'], closed: ['info', 'مغلق إداريًا'] };
 function reqRows() { var c = need('reqs', function () { return api({ action: 'reqList', asStaff: role === 'staff' ? 1 : 0 }).then(function (j) { return j.rows; }); }, 60000); return c.data || []; }
 function reqPendingForMe() { return reqRows().filter(function (r) { return r.canDecide; }); }
 /* لأصحاب الاعتماد النهائي المباشر: الطلبات قيد الإجراء التي ليست في خطوتهم، ويستطيعون اعتمادها نهائيًا */
@@ -1602,12 +1602,12 @@ function reqDates(r) { var d = r.data || {}; if (d.day) return fdx(pdate(d.day),
 function reqPill(r) {
   var s = RST[r.status] || ['mute', r.statusName];
   var at = r.status === 'pending' && r.chain[r.stage] ? 'عند ' + (r.chain[r.stage].who || r.chain[r.stage].label) : s[1];
-  var gl = r.status === 'approved' ? '✓' : r.status === 'rejected' ? '✕' : r.status === 'cancelled' ? '—' : '';
+  var gl = r.status === 'approved' ? '✓' : r.status === 'rejected' ? '✕' : r.status === 'cancelled' ? '—' : r.status === 'closed' ? '■' : '';
   return '<span class="dstamp d-' + s[0] + '">' + (gl ? '<b class="ds-g">' + gl + '</b>' : '<i></i>') + esc(at) + '</span>';
 }
 function reqTrail(r) {
-  var steps = [{ l: 'تقديم الطلب', st: 'done' }].concat(r.chain.filter(function (c) { return c.decision !== 'skip'; }).map(function (c) { var i = r.chain.indexOf(c); return { l: c.label, st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '' }; }));
-  steps.push({ l: r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : r.status === 'cancelled' ? 'ملغى' : 'القرار', st: r.status === 'approved' ? 'done' : r.status === 'rejected' || r.status === 'cancelled' ? 'x' : '' });
+  var steps = [{ l: 'تقديم الطلب', st: 'done' }].concat(r.chain.filter(function (c) { return c.decision !== 'skip'; }).map(function (c) { var i = r.chain.indexOf(c); return { l: c.label, st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : c.decision === 'close' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '' }; }));
+  steps.push({ l: r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : r.status === 'cancelled' ? 'ملغى' : r.status === 'closed' ? 'مغلق إداريًا' : 'القرار', st: r.status === 'approved' ? 'done' : r.status === 'rejected' || r.status === 'cancelled' || r.status === 'closed' ? 'x' : '' });
   return '<ol class="stg">' + steps.map(function (s, i) { return '<li class="' + s.st + '"><i>' + (s.st === 'done' ? ic('check') : s.st === 'x' ? '×' : i + 1) + '</i><span>' + esc(s.l) + '</span></li>'; }).join('') + '</ol>';
 }
 
@@ -1892,7 +1892,7 @@ function reqSheetHTML(r) {
     '<div class="sbar">بيانات المنسوب</div>' + kv([['الاسم', r.name], ['الرقم المرجعي', r.ref], ['الجهة', st.entity], ['المسمى', st.jobTitle], ['الإدارة', st.department], ['المدير المباشر', st.manager || d.supName || '']]) +
     '<div class="sbar">تفاصيل الطلب</div>' + det + (note ? '<div class="snote">' + esc(note) + '</div>' : '') +
     '<div class="sbar">الاعتماد والتوقيعات</div><div class="tw"><table class="sappr"><thead><tr><th>م</th><th>الجهة</th><th>الاسم</th><th>القرار</th><th>التاريخ</th></tr></thead><tbody>' +
-    r.chain.map(function (c, i) { var dec = c.decision === 'skip' ? '<span class="pill mute"><i></i>تُخطّيت</span>' : c.kind === 'final' ? '<span class="pill ok"><i></i>اعتماد نهائي</span>' : c.decision === 'approve' ? '<span class="pill ok"><i></i>موافق</span>' : c.decision === 'edit' ? '<span class="pill ok"><i></i>عدّل ووافق</span>' : c.decision === 'reject' ? '<span class="pill bad"><i></i>غير موافق</span>' : r.status === 'pending' && i === r.stage ? '<span class="pill warn"><i></i>بانتظار القرار</span>' : r.status === 'cancelled' ? '<span class="pill mute"><i></i>ألغي الطلب</span>' : '<span class="pill mute"><i></i>—</span>';
+    r.chain.map(function (c, i) { var dec = c.decision === 'skip' ? '<span class="pill mute"><i></i>تُخطّيت</span>' : c.kind === 'final' ? '<span class="pill ok"><i></i>اعتماد نهائي</span>' : c.kind === 'close' ? '<span class="pill info"><i></i>إغلاق إداري</span>' : c.decision === 'approve' ? '<span class="pill ok"><i></i>موافق</span>' : c.decision === 'edit' ? '<span class="pill ok"><i></i>عدّل ووافق</span>' : c.decision === 'reject' ? '<span class="pill bad"><i></i>غير موافق</span>' : r.status === 'pending' && i === r.stage ? '<span class="pill warn"><i></i>بانتظار القرار</span>' : r.status === 'cancelled' ? '<span class="pill mute"><i></i>ألغي الطلب</span>' : '<span class="pill mute"><i></i>—</span>';
       return '<tr><td>' + (i + 1) + '</td><td class="r">' + esc(c.label) + '</td><td>' + esc(c.by || c.who || '') + (c.note ? '<small class="dn2">' + esc(c.note) + '</small>' : '') + (c.changes && c.changes.length ? '<small class="dn2 chg">' + c.changes.map(function (x) { return esc(x[0]) + ': <s>' + esc(x[1] || '—') + '</s> ← <b>' + esc(x[2] || '—') + '</b>'; }).join('<br>') + '</small>' : '') + '</td><td>' + dec + '</td><td>' + esc(c.at || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     '<div class="sfoot"><span>hr.bonyanglobal.com</span><span>' + esc(r.form) + ' · ' + esc(r.no) + '</span><span>الحالة: ' + esc(RST[r.status] ? RST[r.status][1] : r.statusName) + '</span></div></div>';
 }
@@ -1902,7 +1902,7 @@ function reqOpen(no, fresh) {
   var own = !!(ME && ME.ref === r.ref), el = document.createElement('div'); el.id = 'reqLayer';
   el.innerHTML = '<div class="mscrim" data-rqclose="1"></div><section class="mdl rqm2" role="dialog" aria-modal="true" aria-labelledby="rqT"><header class="mh">' + tile(RT2[r.type][0], RT2[r.type][1]) + '<div><h2 id="rqT">' + esc(r.typeName) + ' <span class="ltr ref">' + esc(r.no) + '</span></h2><p>' + (fresh ? 'أُرسل الطلب. احتفظ برقمه للمتابعة.' : esc(r.name)) + '</p></div>' + reqPill(r) + '<button class="ib mx" data-rqclose="1" aria-label="إغلاق">' + ic('plus') + '</button></header>' +
     '<div class="rqbody"><div class="rqtrack">' + reqTrail(r) + '</div>' + reqSheetHTML(r) + '</div>' +
-    '<footer class="mf">' + (r.canDecide || r.canFinal ? '<div class="rqdec"><textarea id="rqNote" rows="2" maxlength="600" placeholder="ملاحظة للمنسوب (إلزامية عند الرفض)"></textarea><div class="lerr" id="rqErr" role="alert"></div></div>' + (r.canDecide ? '<button class="btn" data-rqdec="reject">' + ic('alert') + 'رفض</button>' : '') + (r.canEdit ? '<button class="btn" id="rqEdit">' + ic('edit') + 'تعديل ثم اعتماد</button>' : '') +
+    '<footer class="mf">' + (r.canDecide || r.canFinal || r.canClose ? '<div class="rqdec"><textarea id="rqNote" rows="2" maxlength="600" placeholder="ملاحظة للمنسوب (إلزامية عند الرفض والإغلاق)"></textarea><div class="lerr" id="rqErr" role="alert"></div></div>' + (r.canDecide ? '<button class="btn" data-rqdec="reject">' + ic('alert') + 'رفض</button>' : '') + (r.canClose ? '<button class="btn" data-rqdec="close">' + ic('x') + 'توجيه وإغلاق</button>' : '') + (r.canEdit ? '<button class="btn" id="rqEdit">' + ic('edit') + 'تعديل ثم اعتماد</button>' : '') +
       (r.canFinal && !(r.canDecide && r.stage >= r.chain.length - 1) ? '<button class="btn emb" data-rqdec="final" title="يعتمد الطلب نهائيًا ويتخطى بقية الخطوات">' + ic('stamp') + 'اعتماد نهائي مباشر</button>' : '') + (r.canDecide ? '<button class="btn goldb" data-rqdec="approve">' + ic('check') + (r.approveFinal || r.stage >= r.chain.length - 1 ? 'اعتماد نهائي' : 'اعتماد') + '</button>' : '')
       : (r.status === 'pending' && (own || can('edit')) ? '<button class="btn" id="rqCancel">إلغاء الطلب</button>' : '') + '<span class="sp"></span>') +
     (SESSION && SESSION.role === 'admin' ? '<button class="btn rqdel" id="rqDel" title="حذف الطلب من النظام نهائيًا (لمدير النظام)">' + ic('trash') + 'حذف الطلب</button>' : '') +
@@ -1921,11 +1921,12 @@ function reqOpen(no, fresh) {
   el.querySelectorAll('[data-rqdec]').forEach(function (b) { b.onclick = function () {
     var dec = b.dataset.rqdec, ok = dec !== 'reject', note = document.getElementById('rqNote').value.trim(), err = document.getElementById('rqErr');
     if (!ok && !note) { err.textContent = 'اكتب سبب الرفض ليصل إلى المنسوب.'; document.getElementById('rqNote').focus(); return; }
+    if (dec === 'close' && !note) { err.textContent = 'اكتب التوجيه قبل الإغلاق الإداري.'; document.getElementById('rqNote').focus(); return; }
     if (dec === 'final' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.innerHTML = ic('stamp') + 'تأكيد: اعتماد نهائي وتخطي بقية الخطوات'; err.textContent = ''; return; }
     el.querySelectorAll('[data-rqdec]').forEach(function (x) { x.disabled = true; });
     api({ action: 'reqDecide', no: r.no, decision: dec, note: note }).then(function (j) {
       seed('reqs', reqRows().map(function (x) { return x.no === r.no ? Object.assign(j.request, { mine: x.mine }) : x; })); delete CACHE.audit; delete CACHE['aud:' + r.ref];
-      close(); softRender(); toast(ok ? (j.request.status === 'approved' ? 'اعتُمد الطلب نهائيًا وأُبلغ المنسوب' : 'وافقت، وانتقل الطلب إلى ' + (j.request.chain[j.request.stage].who || j.request.chain[j.request.stage].label)) : 'رُفض الطلب وأُبلغ المنسوب بالسبب');
+      close(); softRender(); toast(dec === 'close' ? 'أُغلق الطلب إداريًا وأُبلغ المنسوب بالتوجيه' : ok ? (j.request.status === 'approved' ? 'اعتُمد الطلب نهائيًا وأُبلغ المنسوب' : 'وافقت، وانتقل الطلب إلى ' + (j.request.chain[j.request.stage].who || j.request.chain[j.request.stage].label)) : 'رُفض الطلب وأُبلغ المنسوب بالسبب');
     }).catch(function (e) { el.querySelectorAll('[data-rqdec]').forEach(function (x) { x.disabled = false; }); err.textContent = errText(e); });
   }; });
 }
@@ -1970,7 +1971,7 @@ function bindReq() {
 var TRK = { no: '', mail: '', res: null, err: '', busy: false };
 function trackHTML() {
   var r = TRK.res, res = '';
-  if (r) { var steps = [{ l: 'تقديم الطلب', st: 'done', at: r.createdAt }].concat(r.chain.map(function (c, i) { return { l: c.label, st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '', at: c.at, note: c.note }; }));
+  if (r) { var steps = [{ l: 'تقديم الطلب', st: 'done', at: r.createdAt }].concat(r.chain.map(function (c, i) { return { l: c.label, st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : c.decision === 'close' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '', at: c.at, note: c.note }; }));
     res = '<div class="trres"><div class="trh"><b>' + esc(r.typeName) + '</b><span class="pill ' + (RST[r.status] || ['mute'])[0] + '"><i></i>' + esc(r.statusName) + '</span></div><ol class="tl3">' + steps.map(function (s, i) { return '<li class="' + s.st + '"><i>' + (s.st === 'done' ? '✓' : s.st === 'x' ? '×' : i + 1) + '</i><div><b>' + esc(s.l) + '</b><small>' + esc(s.at || (s.st === 'now' ? 'يُراجع الآن' : 'لاحقًا')) + (s.note ? ' · ' + esc(s.note) : '') + '</small></div></li>'; }).join('') + '</ol></div>'; }
   return '<h2>متابعة طلب</h2><p class="lp">اكتب رقم الطلب كما وصلك في البريد، والبريد المسجّل في ملفك. لا تحتاج إلى تسجيل الدخول.</p>' +
     '<div class="lf"><label for="trkNo">رقم الطلب</label><input id="trkNo" class="ltr" style="text-align:left" value="' + esc(TRK.no) + '" placeholder="LV-2026-0001" autocomplete="off"></div>' +
@@ -2259,7 +2260,7 @@ function talkMount(r) {
   if (rfHTML) { var rsec = document.createElement('div'); rsec.innerHTML = rfHTML; if (rsec.firstChild) body.appendChild(rsec.firstChild); }
   /* ---- ترتيب أزرار النافذة: القرار والتواصل يمينًا، والطباعة والحذف يسارًا ---- */
   var g = function (sel) { return foot.querySelector(sel); };
-  var note = g('.rqdec'), ap = g('[data-rqdec="approve"]'), fin = g('[data-rqdec="final"]'), rej = g('[data-rqdec="reject"]'), ed = g('#rqEdit'), cn = g('#rqCancel'), del = g('#rqDel'), pr = g('#rqPrint');
+  var note = g('.rqdec'), ap = g('[data-rqdec="approve"]'), fin = g('[data-rqdec="final"]'), rej = g('[data-rqdec="reject"]'), cl = g('[data-rqdec="close"]'), ed = g('#rqEdit'), cn = g('#rqCancel'), del = g('#rqDel'), pr = g('#rqPrint');
   if (fin) fin.innerHTML = ic('stamp') + 'اعتماد نهائي';
   var mk = function (id, cls, icon, txt, title) { var x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + cls; x.id = id; x.innerHTML = ic(icon) + txt; if (title) x.title = title; return x; };
   var ask = boss ? mk('tkAsk', 'tkask', 'chat', 'استفسار', 'اسأل الموظف عن الطلب') : null;
@@ -2269,10 +2270,11 @@ function talkMount(r) {
   var rs = r.status === 'returned' && (own || can('edit')) ? mk('rqResub', 'goldb', 'edit', 'تعديل وإعادة إرسال') : null;
   /* لا مربع ملاحظة دائم: سبب الرفض يُكتب في مربع يفتح عند ضغط «رفض» */
   var rj = null; if (rej) { rj = mk('tkRej', 'tkrej', 'x', 'رفض', 'يُرفض الطلب ويصل الموظف السبب'); rej.hidden = true; }
+  var clb = null; if (cl) { clb = mk('tkClose', 'tkclose', 'stamp', 'توجيه وإغلاق', 'توجيه من الإدارة العليا ثم إغلاق الطلب إداريًا'); cl.hidden = true; }
   if (pr) { pr.innerHTML = ic('dl'); pr.title = 'طباعة الطلب أو حفظه PDF'; pr.setAttribute('aria-label', pr.title); pr.classList.add('ico'); }
   if (del) { del.classList.add('ico', 'danger'); del.title = 'حذف الطلب نهائيًا (لمدير النظام)'; del.setAttribute('aria-label', del.title); }
   var pri = document.createElement('div'); pri.className = 'rqacts pri';
-  [rs, ap, fin, ed, ask, req, ref2, rep, rj, cn].forEach(function (x) { if (x) pri.appendChild(x); });
+  [rs, ap, fin, ed, ask, req, ref2, clb, rep, rj, cn].forEach(function (x) { if (x) pri.appendChild(x); });
   var sc = document.createElement('div'); sc.className = 'rqacts sec';
   [del, pr].forEach(function (x) { if (x) sc.appendChild(x); }); /* الحذف أبعد عن زر الإغلاق */
   foot.innerHTML = ''; foot.classList.add('rqfoot');
@@ -2291,7 +2293,7 @@ function talkMount(r) {
   }
   var openBox = function (mode) {
     var box = document.getElementById('tkBox'); if (!box) return; MODE = mode; box.hidden = false;
-    var lab = { reject: [ic('x') + 'سبب عدم الاعتماد', 'اكتب السبب؛ يصل إلى الموظف مع قرار الرفض…', 'تأكيد الرفض'], ask: [ic('chat') + 'استفسار إلى الموظف', 'اكتب سؤالك، ويصل الموظف بريد وإشعار للرد…', 'إرسال الاستفسار'], edit: [ic('edit') + 'طلب تعديل من الموظف', 'اكتب ما تريد تعديله؛ يُعاد الطلب إليه ويكمل مساره بعد إعادة الإرسال…', 'إعادة الطلب للتعديل'], reply: M.length ? [ic('chat') + 'ردّك', 'اكتب ردك…', 'إرسال الرد'] : [ic('chat') + 'استفسار عن الطلب', 'اكتب سؤالك؛ يصل إلى من يعتمد طلبك الآن…', 'إرسال'] }[mode];
+    var lab = { reject: [ic('x') + 'سبب عدم الاعتماد', 'اكتب السبب؛ يصل إلى الموظف مع قرار الرفض…', 'تأكيد الرفض'], close: [ic('stamp') + 'توجيه وإغلاق إداري', 'اكتب التوجيه/التعليق الذي يصل الموظف، ثم يُغلق الطلب إداريًا مباشرة…', 'توجيه وإغلاق'], ask: [ic('chat') + 'استفسار إلى الموظف', 'اكتب سؤالك، ويصل الموظف بريد وإشعار للرد…', 'إرسال الاستفسار'], edit: [ic('edit') + 'طلب تعديل من الموظف', 'اكتب ما تريد تعديله؛ يُعاد الطلب إليه ويكمل مساره بعد إعادة الإرسال…', 'إعادة الطلب للتعديل'], reply: M.length ? [ic('chat') + 'ردّك', 'اكتب ردك…', 'إرسال الرد'] : [ic('chat') + 'استفسار عن الطلب', 'اكتب سؤالك؛ يصل إلى من يعتمد طلبك الآن…', 'إرسال'] }[mode];
     document.getElementById('tkSend').className = 'btn sm ' + (mode === 'reject' ? 'danger' : 'goldb');
     document.getElementById('tkMode').innerHTML = lab[0]; document.getElementById('tkMode').className = 'tkmode ' + mode;
     var t = document.getElementById('tkTxt'); t.placeholder = lab[1]; document.getElementById('tkSend').innerHTML = ic(mode === 'edit' ? 'edit' : mode === 'reject' ? 'x' : 'send') + lab[2]; document.getElementById('tkErr').textContent = '';
@@ -2312,15 +2314,16 @@ function talkMount(r) {
   if (req) req.onclick = function () { openBox('edit'); };
   if (rep) rep.onclick = function () { openBox('reply'); };
   if (rj) rj.onclick = function () { openBox('reject'); };
+  if (clb) clb.onclick = function () { openBox('close'); };
   var cx = document.getElementById('tkCancel'); if (cx) cx.onclick = function () { document.getElementById('tkBox').hidden = true; MODE = ''; };
   var sd = document.getElementById('tkSend'); if (sd) sd.onclick = function () {
     var t = document.getElementById('tkTxt'), er = document.getElementById('tkErr'), v = t.value.trim();
-    if (v.length < (MODE === 'reject' ? 3 : 2)) { er.textContent = MODE === 'reject' ? 'اكتب سبب الرفض ليصل إلى الموظف.' : MODE === 'edit' ? 'اكتب ما تريد من الموظف تعديله.' : 'اكتب رسالتك.'; t.focus(); return; }
-    if (MODE === 'reject') {
-      /* يمر عبر زر الرفض الأصلي (نفس التحقق والإرسال)، ويظهر خطؤه هنا */
+    if (v.length < (MODE === 'reject' || MODE === 'close' ? 3 : 2)) { er.textContent = MODE === 'reject' ? 'اكتب سبب الرفض ليصل إلى الموظف.' : MODE === 'close' ? 'اكتب التوجيه قبل الإغلاق الإداري.' : MODE === 'edit' ? 'اكتب ما تريد من الموظف تعديله.' : 'اكتب رسالتك.'; t.focus(); return; }
+    if (MODE === 'reject' || MODE === 'close') {
+      /* يمر عبر الزر الأصلي (نفس التحقق والإرسال)، ويظهر خطؤه هنا */
       var nt = document.getElementById('rqNote'), oe = document.getElementById('rqErr'); if (nt) nt.value = v;
       if (oe && oe.parentNode !== er.parentNode) { oe.className = 'lerr'; er.parentNode.insertBefore(oe, er); er.textContent = ''; }
-      rej.click(); return;
+      (MODE === 'close' ? cl : rej).click(); return;
     }
     sd.disabled = true; var to0 = ASKTO;
     api({ action: 'reqMsg', no: r.no, kind: MODE, body: v, to: MODE === 'ask' ? to0 : undefined }).then(function (j) {

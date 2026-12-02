@@ -2418,6 +2418,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .tkh em.tkto2 { background: var(--gold-wash); color: var(--gold-ink); }
 /* زر الإحالة والتوجيه */
 .btn.tkrefer { color: var(--gold-ink); border-color: color-mix(in srgb, var(--gold-d) 45%, transparent); background: var(--gold-wash); }
+/* زر توجيه وإغلاق إداري */
+.btn.tkclose { color: var(--navy-2); border-color: color-mix(in srgb, var(--navy-2) 38%, transparent); background: rgba(19, 38, 74, .06); }
+:root[data-theme="dark"] .btn.tkclose { color: #bcd0f0; border-color: rgba(188, 208, 240, .32); background: rgba(188, 208, 240, .08); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.tkclose { color: #bcd0f0; border-color: rgba(188, 208, 240, .32); background: rgba(188, 208, 240, .08); } }
 /* قسم التوجيهات داخل الطلب */
 .rqrefer { margin-top: 16px; }
 .rqrefer .ssub { display: flex; align-items: center; gap: 6px; }

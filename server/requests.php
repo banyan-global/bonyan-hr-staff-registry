@@ -464,6 +464,15 @@ function req_step_is_final(array $step): bool {
 /* من رابط البريد أو من المنصة: طلب قيد الإجراء، وليس طلب الشخص نفسه */
 function req_can_final_mail(string $email, array $r): bool { return $r['status'] === 'pending' && req_is_final($email) && !in_array(strtolower(trim($email)), req_staff_emails($r['ref']), true); }
 function req_can_final(array $u, array $r): bool { if ($r['status'] !== 'pending' || my_staff_ref($u) === $r['ref']) return false; return req_can_final_mail((string)$u['email'], $r); }
+/* هل الحساب من الإدارة العليا بأيٍّ من عناوين بريده (لمعالجة انفصال البريد)؟ */
+function req_is_final_user(array $u): bool { foreach (req_my_emails($u) as $e) if (req_is_final($e)) return true; return false; }
+/* توجيه وإغلاق إداري: من صلاحية الإدارة العليا (أو مدير النظام)، على طلب قيد الإجراء وليس طلبه هو */
+function req_can_close(array $u, array $r): bool {
+    if ($r['status'] !== 'pending' || my_staff_ref($u) === $r['ref']) return false;
+    if (staff_private((string)$r['ref']) && !is_owner($u)) return false;
+    if (in_array(strtolower((string)$u['email']), req_staff_emails($r['ref']), true)) return false;
+    return req_is_final_user($u) || is_owner($u) || has_perm($u, 'requests.override');
+}
 function req_finals_save(array $b): array {
     $me = require_perm('requests.forms');
     $in = is_array($b['list'] ?? null) ? $b['list'] : []; if (count($in) > 8) throw new HttpError('ثمانية أشخاص على الأكثر');
@@ -999,7 +1008,7 @@ function req_create(array $b): array {
     try { req_watch_event($r, 'new', '', (string)$u['email']); } catch (Throwable $e) { error_log('[bonyan-hr] watch ' . $e->getMessage()); }
     return ['ok' => true, 'request' => req_out($u, $r)];
 }
-function req_out(array $u, array $r): array { $cd = req_can_decide($u, $r); $fe = req_is_final((string)$u['email']); $tr = function_exists('req_talk_role') ? req_talk_role($u, $r) : ''; return req_row($r) + ['talk' => $tr, 'msgs' => $tr !== '' ? req_msgs($r['no']) : [], 'canDecide' => $cd, 'canEdit' => $cd && req_step_can_edit($r), 'canFinal' => !($cd && $fe) && req_can_final($u, $r), 'approveFinal' => $cd && $fe] + req_refer_out($u, $r); }
+function req_out(array $u, array $r): array { $cd = req_can_decide($u, $r); $fe = req_is_final((string)$u['email']); $tr = function_exists('req_talk_role') ? req_talk_role($u, $r) : ''; return req_row($r) + ['talk' => $tr, 'msgs' => $tr !== '' ? req_msgs($r['no']) : [], 'canDecide' => $cd, 'canEdit' => $cd && req_step_can_edit($r), 'canFinal' => !($cd && $fe) && req_can_final($u, $r), 'approveFinal' => $cd && $fe, 'canClose' => req_can_close($u, $r)] + req_refer_out($u, $r); }
 
 /* ============ الإحالة والتوجيه: الإدارة العليا توجّه المعنيّين بالطلب (مالية/مواصلات/سكن…) كلٌّ وما سيفعله لصاحب الطلب ============ */
 function req_referrals(array $r): array { $v = json_decode((string)($r['refer'] ?? ''), true); return is_array($v) ? $v : []; }
@@ -1143,11 +1152,12 @@ function req_list(array $b): array {
 
 /* تنفيذ القرار (من المنصة أو من رابط البريد): approve · reject · edit (تعديل ثم اعتماد، للمسؤول المباشر) */
 function req_apply(array $r, string $actor, string $decision, string $note, ?array $edits, string $actorName = '', int $actorId = 0, string $actorEmail = ''): array {
-    if (!in_array($decision, ['approve', 'reject', 'edit', 'final'], true)) throw new HttpError('قرار غير معروف');
-    /* final: اعتماد نهائي مباشر من الإدارة العليا — تُتخطّى الخطوات المتبقية وتُضاف خطوة «الاعتماد النهائي» باسم صاحبه */
-    $final = $decision === 'final';
+    if (!in_array($decision, ['approve', 'reject', 'edit', 'final', 'close'], true)) throw new HttpError('قرار غير معروف');
+    /* final: اعتماد نهائي مباشر من الإدارة العليا — تُتخطّى الخطوات المتبقية. close: توجيه وإغلاق إداري من الإدارة العليا */
+    $final = $decision === 'final'; $close = $decision === 'close';
     $note = req_str($note, 600);
     if ($decision === 'reject' && mb_strlen(trim($note)) < 3) throw new HttpError('اكتب سبب الرفض ليصل إلى الموظف');
+    if ($close && mb_strlen(trim($note)) < 3) throw new HttpError('اكتب التوجيه قبل الإغلاق الإداري');
     if ($decision === 'edit' && !req_step_can_edit($r)) throw new HttpError('التعديل متاح للمسؤول المباشر في خطوته فقط');
     named_lock('req_dec');
     try {
@@ -1168,32 +1178,34 @@ function req_apply(array $r, string $actor, string $decision, string $note, ?arr
             foreach (['kind', 'from', 'to', 'days', 'reason', 'substitute', 'subTitle', 'subNo'] as $k) $data[$k] = $new[$k];
             unset($data['note']);
         }
-        if ($final) {
+        if ($final || $close) {
             foreach ($chain as $k => $c) if ($k >= $i && ($c['decision'] ?? '') === '') $chain[$k] = array_merge($c, ['decision' => 'skip', 'by' => '', 'at' => now_min(), 'note' => '']);
-            $chain[] = ['label' => 'الاعتماد النهائي', 'kind' => 'final', 'who' => $actorName ?: $actor, 'decision' => 'approve', 'by' => $actor, 'at' => now_min(), 'note' => $note, 'role' => ''] + ($actorId ? ['uid' => $actorId] : []);
+            $chain[] = ['label' => $close ? 'إغلاق إداري' : 'الاعتماد النهائي', 'kind' => $close ? 'close' : 'final', 'who' => $actorName ?: $actor, 'decision' => $close ? 'close' : 'approve', 'by' => $actor, 'at' => now_min(), 'note' => $note, 'role' => ''] + ($actorId ? ['uid' => $actorId] : []);
             $i = count($chain) - 1;
         } else $chain[$i] = array_merge($chain[$i], ['decision' => $decision, 'by' => $actor, 'at' => now_min(), 'note' => $note] + ($actorId ? ['uid' => $actorId] : []) + ($decision === 'edit' ? ['changes' => $changes] : []));
         /* اعتماد الإدارة العليا = اعتماد نهائي: سواء كان المنفِّذ منهم، أو كانت الخطوة نفسها (كالمسؤول المباشر) مُسندة لأحدهم.
            تُتخطّى بقية الخطوات (الموارد البشرية ومن بعدهم) — إلا إذا أُحيل الطلب لمعنيّين، فيكمل مساره */
         $actorFinal = $actorEmail !== '' && req_is_final($actorEmail);
         $stepFinal = req_step_is_final($chain[$i]);
-        $auto = !$final && in_array($decision, ['approve', 'edit'], true) && $i < count($chain) - 1 && empty(req_referrals($r)) && ($actorFinal || $stepFinal);
+        $auto = !$final && !$close && in_array($decision, ['approve', 'edit'], true) && $i < count($chain) - 1 && empty(req_referrals($r)) && ($actorFinal || $stepFinal);
         if ($auto) {
             $chain[$i]['final'] = 1;
             if ($actorFinal) $chain[$i]['who'] = $actorName ?: (req_final_name($actorEmail) ?: ($chain[$i]['who'] ?? '')); /* المنفِّذ نفسه من الإدارة العليا؛ وإلا يبقى صاحب الخطوة المُسند */
             foreach ($chain as $k => $c) if ($k > $i && ($c['decision'] ?? '') === '') $chain[$k] = array_merge($c, ['decision' => 'skip', 'by' => '', 'at' => now_min(), 'note' => '']);
         }
         $last = $auto || $i >= count($chain) - 1; $ok = $decision !== 'reject';
-        if ($ok && $last && $r['type'] === 'clear' && function_exists('custody_open') && ($op = custody_open($r['ref'])))
+        if (!$close && $ok && $last && $r['type'] === 'clear' && function_exists('custody_open') && ($op = custody_open($r['ref'])))
             throw new HttpError('لا يكتمل إخلاء الطرف قبل تسليم كل العهد. غير المسلّم: ' . implode('، ', array_column($op, 'item')));
-        $status = !$ok ? 'rejected' : ($last ? 'approved' : 'pending'); $stage = $ok && !$last ? $i + 1 : $i;
+        $status = $close ? 'closed' : (!$ok ? 'rejected' : ($last ? 'approved' : 'pending')); $stage = ($ok && !$last && !$close) ? $i + 1 : $i;
         q('UPDATE requests SET chain=?, data=?, status=?, stage=?, updated_at=? WHERE id=?', [json_encode($chain, JSON_UNESCAPED_UNICODE), json_encode($data, JSON_UNESCAPED_UNICODE), $status, $stage, now(), $r['id']]);
     } finally { named_unlock('req_dec'); }
     $r = q1('SELECT * FROM requests WHERE id=?', [$r['id']]);
     if ($r['status'] === 'approved' && function_exists('req_on_approved')) req_on_approved($r, $actor);
     $lab = $chain[$i]['label'];
-    audit_log($r['ref'], ['approve' => 'اعتماد ', 'reject' => 'رفض ', 'edit' => 'تعديل واعتماد ', 'final' => 'اعتماد نهائي مباشر لـ'][$decision] . REQ_TYPES[$r['type']][1], $r['no'] . ' · ' . $lab . ($changes ? ' · عُدّل: ' . implode('، ', array_column($changes, 0)) : '') . ($note ? ' · ' . $note : ''), $actor);
-    if ($r['type'] === 'leave') {
+    audit_log($r['ref'], ['approve' => 'اعتماد ', 'reject' => 'رفض ', 'edit' => 'تعديل واعتماد ', 'final' => 'اعتماد نهائي مباشر لـ', 'close' => 'توجيه وإغلاق إداري لـ'][$decision] . REQ_TYPES[$r['type']][1], $r['no'] . ' · ' . $lab . ($changes ? ' · عُدّل: ' . implode('، ', array_column($changes, 0)) : '') . ($note ? ' · ' . $note : ''), $actor);
+    if ($close) {
+        req_mail_staff($r, 'أُغلق طلبك إداريًا', 'أغلقت الإدارة العليا هذا الطلب إداريًا' . (($chain[$i]['who'] ?? '') !== '' ? ' (' . $chain[$i]['who'] . ')' : '') . '، مع التوجيه التالي:', $note);
+    } elseif ($r['type'] === 'leave') {
         $nextLab = $status === 'pending' ? (string)$chain[$stage]['label'] : '';
         if ($status === 'rejected') lv_mail_staff($r, 'rejected', ['label' => $lab, 'note' => $note]);
         else {
@@ -1207,13 +1219,14 @@ function req_apply(array $r, string $actor, string $decision, string $note, ?arr
         elseif ($status === 'rejected') req_mail_staff($r, 'لم يُعتمد طلبك', 'لم يُعتمد طلبك. السبب: ' . $note);
         else { req_mail_staff($r, 'تقدّم طلبك خطوة', 'وافقت ' . $lab . ' على طلبك، وهو الآن عند ' . $chain[$stage]['label'] . '.'); req_mail_approvers($r, $chain[$stage]); }
     }
-    try { req_watch_event(q1('SELECT * FROM requests WHERE id=?', [$r['id']]) ?: $r, 'step', ($decision === 'reject' ? 'لم يعتمده ' : 'اعتمده ') . ($actorName ?: $actor) . ($decision === 'reject' && $note !== '' ? ' (السبب: ' . $note . ')' : ''), $actorEmail); } catch (Throwable $e) { error_log('[bonyan-hr] watch ' . $e->getMessage()); }
+    try { req_watch_event(q1('SELECT * FROM requests WHERE id=?', [$r['id']]) ?: $r, 'step', ($decision === 'reject' ? 'لم يعتمده ' : ($close ? 'أغلقه إداريًا ' : 'اعتمده ')) . ($actorName ?: $actor) . (($decision === 'reject' || $close) && $note !== '' ? ' (' . ($close ? 'التوجيه' : 'السبب') . ': ' . $note . ')' : ''), $actorEmail); } catch (Throwable $e) { error_log('[bonyan-hr] watch ' . $e->getMessage()); }
     return $r;
 }
 function req_decide(array $b): array {
     $u = current_user(); if (!$u) throw new HttpError('auth_required', 401);
     $r = q1('SELECT * FROM requests WHERE no=?', [(string)($b['no'] ?? '')]); if (!$r) throw new HttpError('not_found', 404);
     if (($b['decision'] ?? '') === 'final') { if (!req_can_final($u, $r)) throw new HttpError('الاعتماد النهائي المباشر ليس من صلاحيتك، أو سبق حسم الطلب', 403); }
+    elseif (($b['decision'] ?? '') === 'close') { if (!req_can_close($u, $r)) throw new HttpError('التوجيه والإغلاق الإداري من صلاحية الإدارة العليا، أو سبق حسم الطلب', 403); }
     elseif (!req_can_decide($u, $r)) throw new HttpError('هذه الخطوة ليست من صلاحيتك أو سبق اتخاذ القرار فيها', 403);
     $r = req_apply($r, $u['_label'] ?? ($u['name'] ?: $u['email']), (string)($b['decision'] ?? ''), (string)($b['note'] ?? ''), is_array($b['edits'] ?? null) ? $b['edits'] : null, (string)($u['name'] ?: ''), (int)$u['id'], (string)$u['email']);
     return ['ok' => true, 'request' => req_out($u, $r)];
