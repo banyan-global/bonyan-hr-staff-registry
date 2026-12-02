@@ -20,10 +20,12 @@ if (mode === 'revert') {
   fs.writeFileSync(file, s); console.log('REVERTED ' + file + ' bytes=' + s.length); process.exit(0);
 }
 
-/* apply */
+/* apply — append at end-of-file, matching the site's existing external-script
+   pattern (hr-sso-patch.js is already loaded after </html>). This avoids the
+   13 in-string </body> occurrences entirely. */
 if (has) { console.log('ALREADY present in ' + file + ' (no change)'); process.exit(0); }
-var m = s.match(/<\/body>/gi) || [];
-if (m.length !== 1) { console.error('ABORT: expected exactly one </body> in ' + file + ', found ' + m.length); process.exit(1); }
-s = s.replace(/<\/body>/i, TAG + '</body>');
+if (s.indexOf('hr-sso-patch.js') === -1) { console.error('ABORT: safety anchor (hr-sso-patch.js) not found in ' + file + ' — refusing to append'); process.exit(1); }
+if (s.slice(-1) !== '\n') s += '\n';
+s += TAG + '\n';
 fs.writeFileSync(file, s);
-console.log('INSERTED into ' + file + ' bytes=' + s.length);
+console.log('APPENDED to ' + file + ' bytes=' + s.length);
