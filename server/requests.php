@@ -455,6 +455,12 @@ function req_finals(): array {
 }
 function req_is_final(string $email): bool { $e = strtolower(trim($email)); if ($e === '') return false; foreach (req_finals() as $f) if ($f['email'] === $e) return true; return false; }
 function req_final_name(string $email): string { $e = strtolower(trim($email)); foreach (req_finals() as $f) if ($f['email'] === $e) return (string)$f['name']; return ''; }
+/* هل صاحب هذه الخطوة (المسؤول المباشر مثلًا) من الإدارة العليا؟ فاعتماده يُنهي الطلب مباشرة */
+function req_step_is_final(array $step): bool {
+    if (!empty($step['email']) && req_is_final((string)$step['email'])) return true;
+    if (!empty($step['emails'])) foreach (array_keys(array_change_key_case((array)$step['emails'])) as $e) if (req_is_final($e)) return true;
+    return false;
+}
 /* من رابط البريد أو من المنصة: طلب قيد الإجراء، وليس طلب الشخص نفسه */
 function req_can_final_mail(string $email, array $r): bool { return $r['status'] === 'pending' && req_is_final($email) && !in_array(strtolower(trim($email)), req_staff_emails($r['ref']), true); }
 function req_can_final(array $u, array $r): bool { if ($r['status'] !== 'pending' || my_staff_ref($u) === $r['ref']) return false; return req_can_final_mail((string)$u['email'], $r); }
@@ -1167,10 +1173,14 @@ function req_apply(array $r, string $actor, string $decision, string $note, ?arr
             $chain[] = ['label' => 'الاعتماد النهائي', 'kind' => 'final', 'who' => $actorName ?: $actor, 'decision' => 'approve', 'by' => $actor, 'at' => now_min(), 'note' => $note, 'role' => ''] + ($actorId ? ['uid' => $actorId] : []);
             $i = count($chain) - 1;
         } else $chain[$i] = array_merge($chain[$i], ['decision' => $decision, 'by' => $actor, 'at' => now_min(), 'note' => $note] + ($actorId ? ['uid' => $actorId] : []) + ($decision === 'edit' ? ['changes' => $changes] : []));
-        /* اعتماد أحد أصحاب الاعتماد النهائي (الإدارة العليا) في أي خطوة = اعتماد نهائي: تُتخطّى بقية الخطوات ولا تُرسل لها رسائل */
-        $auto = !$final && in_array($decision, ['approve', 'edit'], true) && $actorEmail !== '' && req_is_final($actorEmail) && $i < count($chain) - 1;
+        /* اعتماد الإدارة العليا = اعتماد نهائي: سواء كان المنفِّذ منهم، أو كانت الخطوة نفسها (كالمسؤول المباشر) مُسندة لأحدهم.
+           تُتخطّى بقية الخطوات (الموارد البشرية ومن بعدهم) — إلا إذا أُحيل الطلب لمعنيّين، فيكمل مساره */
+        $actorFinal = $actorEmail !== '' && req_is_final($actorEmail);
+        $stepFinal = req_step_is_final($chain[$i]);
+        $auto = !$final && in_array($decision, ['approve', 'edit'], true) && $i < count($chain) - 1 && empty(req_referrals($r)) && ($actorFinal || $stepFinal);
         if ($auto) {
-            $chain[$i]['final'] = 1; $chain[$i]['who'] = $actorName ?: (req_final_name($actorEmail) ?: ($chain[$i]['who'] ?? ''));
+            $chain[$i]['final'] = 1;
+            if ($actorFinal) $chain[$i]['who'] = $actorName ?: (req_final_name($actorEmail) ?: ($chain[$i]['who'] ?? '')); /* المنفِّذ نفسه من الإدارة العليا؛ وإلا يبقى صاحب الخطوة المُسند */
             foreach ($chain as $k => $c) if ($k > $i && ($c['decision'] ?? '') === '') $chain[$k] = array_merge($c, ['decision' => 'skip', 'by' => '', 'at' => now_min(), 'note' => '']);
         }
         $last = $auto || $i >= count($chain) - 1; $ok = $decision !== 'reject';

@@ -100,12 +100,23 @@ function req_thread_html(string $no): string {
     return '<div style="height:6px"></div>' . $h;
 }
 /* من يشارك في محادثة الطلب: صاحبه، والمتابعون، وأصحاب الاعتماد النهائي، ومن في مساره، والموارد البشرية ومدير النظام */
+/* هل الحساب مشارِك في سلسلة اعتماد الطلب؟ يطابق بمجموعة عناوين بريد الحساب كاملةً ومعرّفه — لا بريد الدخول وحده (لمعالجة انفصال البريد) */
+function req_in_chain(array $u, array $r): bool {
+    $chain = json_decode((string)$r['chain'], true) ?: []; $uid = (int)$u['id']; $myE = req_my_emails($u);
+    foreach ($chain as $c) {
+        if ($uid && ((int)($c['uid'] ?? 0) === $uid || (int)($c['user'] ?? 0) === $uid)) return true;
+        $ce = strtolower(trim((string)($c['email'] ?? ''))); if ($ce !== '' && in_array($ce, $myE, true)) return true;
+        if (!empty($c['emails'])) foreach (array_keys(array_change_key_case((array)$c['emails'])) as $e) if (in_array($e, $myE, true)) return true;
+    }
+    return false;
+}
 function req_talk_role(array $u, array $r): string {
-    $mail = strtolower((string)$u['email']);
     if (my_staff_ref($u) === $r['ref']) return 'staff';
     if (req_private($r)) return is_owner($u) ? 'boss' : '';
-    if (req_is_watcher($mail) || req_is_final($mail) || is_owner($u)) return 'boss';
-    if (req_can_decide($u, $r) || strpos((string)$r['chain'], '"email":"' . $mail . '"') !== false) return 'approver';
+    $myE = req_my_emails($u); $isFinal = false; foreach ($myE as $e) if (req_is_final($e)) { $isFinal = true; break; }
+    $isWatcher = false; foreach ($myE as $e) if (req_is_watcher($e)) { $isWatcher = true; break; }
+    if ($isWatcher || $isFinal || is_owner($u)) return 'boss';
+    if (req_can_decide($u, $r) || req_in_chain($u, $r)) return 'approver';
     if (has_perm($u, 'requests.approve') || has_perm($u, 'staff.edit')) return 'hr';
     return '';
 }
