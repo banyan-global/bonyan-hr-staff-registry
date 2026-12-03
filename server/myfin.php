@@ -271,9 +271,12 @@ const FIN_MN = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي�
 function fin_mn(string $ym): string { return (FIN_MN[(int)substr($ym, 5, 2) - 1] ?? '') . ' ' . substr($ym, 0, 4); }
 const FIN_CUR_N = ['SAR' => 'ريال', 'USD' => 'دولار', 'EGP' => 'جنيه', 'IDR' => 'روبية', 'KES' => 'شلن كيني', 'PKR' => 'روبية'];
 function fin_money(float $v, string $cur): string { return number_format($v, $v == floor($v) ? 0 : 2) . ' ' . (FIN_CUR_N[$cur] ?? $cur); }
+const PAY_FLOOR_YM = '2026-01'; /* بداية تشغيل النظام — لا تظهر أشهر قبلها (مثل أشهر 2025) */
 function pay_conf_list(array $b): array {
     $u = require_perm('finance.view'); $ym = fin_ym($b['month'] ?? '');
-    $months = []; for ($k = 0; $k < 14; $k++) $months[] = date('Y-m', strtotime(date('Y-m-01') . " -$k month"));
+    /* جميع الأشهر من بداية تشغيل النظام حتى الشهر الحالي (الأحدث أولًا)، دون أشهر 2025 */
+    $cur = date('Y-m'); $floor = $ym < PAY_FLOOR_YM ? $ym : PAY_FLOOR_YM; $months = [];
+    for ($m = $cur > $floor ? $cur : $floor; $m >= $floor; $m = date('Y-m', strtotime($m . '-01 -1 month'))) $months[] = $m;
     return ['ok' => true, 'month' => $ym, 'months' => $months, 'rows' => pay_conf_rows($u, $ym)];
 }
 /* نظرة سنوية لكل منسوب: وقّع الكل / بعضها (جزئي) / لا شيء، مع بلاغات عدم الاستلام — للملخّص والقوائم */
