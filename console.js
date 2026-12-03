@@ -1611,7 +1611,7 @@ function reqPill(r) {
   return '<span class="dstamp d-' + s[0] + '">' + (gl ? '<b class="ds-g">' + gl + '</b>' : '<i></i>') + esc(at) + '</span>';
 }
 function reqTrail(r) {
-  var steps = [{ l: 'تقديم الطلب', st: 'done' }].concat(r.chain.filter(function (c) { return c.decision !== 'skip'; }).map(function (c) { var i = r.chain.indexOf(c); return { l: c.label, st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : c.decision === 'close' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '' }; }));
+  var steps = [{ l: 'تقديم الطلب', st: 'done' }].concat(r.chain.filter(function (c) { return c.decision !== 'skip'; }).map(function (c) { var i = r.chain.indexOf(c); return { l: c.label + (c.who && c.who !== c.label ? ' · ' + c.who : ''), st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : c.decision === 'close' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '' }; }));
   steps.push({ l: r.status === 'approved' ? 'معتمد' : r.status === 'rejected' ? 'مرفوض' : r.status === 'cancelled' ? 'ملغى' : r.status === 'closed' ? 'مغلق إداريًا' : 'القرار', st: r.status === 'approved' ? 'done' : r.status === 'rejected' || r.status === 'cancelled' || r.status === 'closed' ? 'x' : '' });
   return '<ol class="stg">' + steps.map(function (s, i) { return '<li class="' + s.st + '"><i>' + (s.st === 'done' ? ic('check') : s.st === 'x' ? '×' : i + 1) + '</i><span>' + esc(s.l) + '</span></li>'; }).join('') + '</ol>';
 }
@@ -1976,7 +1976,7 @@ function bindReq() {
 var TRK = { no: '', mail: '', res: null, err: '', busy: false };
 function trackHTML() {
   var r = TRK.res, res = '';
-  if (r) { var steps = [{ l: 'تقديم الطلب', st: 'done', at: r.createdAt }].concat(r.chain.map(function (c, i) { return { l: c.label, st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : c.decision === 'close' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '', at: c.at, note: c.note }; }));
+  if (r) { var steps = [{ l: 'تقديم الطلب', st: 'done', at: r.createdAt }].concat(r.chain.map(function (c, i) { return { l: c.label + (c.who && c.who !== c.label ? ' · ' + c.who : ''), st: c.decision === 'approve' || c.decision === 'edit' ? 'done' : c.decision === 'reject' ? 'x' : c.decision === 'close' ? 'x' : r.status === 'pending' && i === r.stage ? 'now' : '', at: c.at, note: c.note }; }));
     res = '<div class="trres"><div class="trh"><b>' + esc(r.typeName) + '</b><span class="pill ' + (RST[r.status] || ['mute'])[0] + '"><i></i>' + esc(r.statusName) + '</span></div><ol class="tl3">' + steps.map(function (s, i) { return '<li class="' + s.st + '"><i>' + (s.st === 'done' ? '✓' : s.st === 'x' ? '×' : i + 1) + '</i><div><b>' + esc(s.l) + '</b><small>' + esc(s.at || (s.st === 'now' ? 'يُراجع الآن' : 'لاحقًا')) + (s.note ? ' · ' + esc(s.note) : '') + '</small></div></li>'; }).join('') + '</ol></div>'; }
   return '<h2>متابعة طلب</h2><p class="lp">اكتب رقم الطلب كما وصلك في البريد، والبريد المسجّل في ملفك. لا تحتاج إلى تسجيل الدخول.</p>' +
     '<div class="lf"><label for="trkNo">رقم الطلب</label><input id="trkNo" class="ltr" style="text-align:left" value="' + esc(TRK.no) + '" placeholder="LV-2026-0001" autocomplete="off"></div>' +
@@ -2963,7 +2963,7 @@ function repData(id) {
     return { cols: ['المنسوب', 'الجهة', 'الوثيقة', 'رقمها', 'تنتهي في', 'الأيام المتبقية', 'الحالة', 'الصورة'], rows: R, num: [5], filters: [['', 'الكل'], ['منتهية', 'منتهية'], ['خلال ٣٠ يومًا', 'خلال ٣٠ يومًا'], ['خلال ٩٠ يومًا', 'خلال ٩٠ يومًا']], ff: function (r, f) { return !f || r[6] === f; } }; }
   if (id === 'gaps') return { cols: ['المنسوب', 'الجهة', 'الدولة', 'عدد النواقص', 'النواقص', 'البريد'], rows: SS.filter(function (s) { return s.miss.length; }).map(function (s) { return [s.name, s.ent.n, s.c.n, s.miss.length, s.miss.join('، '), s.mail]; }), num: [3] };
   if (id === 'reqs') { var refs = {}; SS.forEach(function (s) { refs[s.ref] = 1; });
-    return { cols: ['رقم الطلب', 'المنسوب', 'النوع', 'التفاصيل', 'الفترة', 'الحالة', 'عند', 'تاريخ التقديم'], rows: reqRows().filter(function (r) { return refs[r.ref]; }).map(function (r) { return [r.no, r.name, r.typeName, reqSum(r), reqDates(r), r.statusName, r.status === 'pending' && r.chain[r.stage] ? r.chain[r.stage].label : '', fd(pdt(r.createdAt))]; }),
+    return { cols: ['رقم الطلب', 'المنسوب', 'النوع', 'التفاصيل', 'الفترة', 'الحالة', 'عند', 'تاريخ التقديم'], rows: reqRows().filter(function (r) { return refs[r.ref]; }).map(function (r) { return [r.no, r.name, r.typeName, reqSum(r), reqDates(r), r.statusName, r.status === 'pending' && r.chain[r.stage] ? (r.chain[r.stage].who || r.chain[r.stage].label) : '', fd(pdt(r.createdAt))]; }),
       filters: [['', 'كل الحالات'], ['قيد الإجراء', 'قيد الإجراء'], ['معتمد', 'معتمد'], ['مرفوض', 'مرفوض']], ff: function (r, f) { return !f || r[5] === f; } }; }
   if (id === 'leave') { var c = need('lbal', function () { return api({ action: 'leaveBalances' }); }, 120000); if (!c.data) return { wait: c.err || 'جارٍ التحميل…' };
     return { cols: ['المنسوب', 'الجهة', 'المستحق', 'المستهلك', 'قيد الاعتماد', 'المتبقي'], rows: SS.map(function (s) { var b = c.data.rows[s.ref] || {}; return [s.name, s.ent.n, b.entitled || 0, b.used || 0, b.pending || 0, b.left || 0]; }), num: [2, 3, 4, 5] }; }

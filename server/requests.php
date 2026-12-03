@@ -330,9 +330,23 @@ function req_next_no(string $type): string {
     return $p . str_pad((string)(max((int)($r ? substr($r['no'], -4) : 0), $floor) + 1), 4, '0', STR_PAD_LEFT);
 }
 function req_staff_email(?array $s): string { return $s ? staff_approved_email((array)($s['data'] ?? [])) : ''; }
+/* اسم صاحب (أصحاب) الدور المعتمِد لعرضه في مسار الطلب — مثل «الموارد البشرية» → اسم مديرها */
+function req_role_who(string $role): string {
+    static $cache = [];
+    if ($role === '') return '';
+    if (!array_key_exists($role, $cache)) {
+        $names = array_values(array_filter(array_map(fn($u) => trim((string)($u['name'] ?: $u['email'])), req_step_people(['role' => $role])), 'strlen'));
+        $cache[$role] = $names ? implode(' أو ', array_unique($names)) : '';
+    }
+    return $cache[$role];
+}
 function req_row(array $r, bool $full = true): array {
     $s = staff_get($r['ref']); $d = $s ? $s['data'] : [];
-    $chain = array_map(function ($c) { unset($c['email']); return $c; }, json_decode($r['chain'], true) ?: []);
+    $chain = array_map(function ($c) {
+        unset($c['email']);
+        if (($c['kind'] ?? '') === 'role' && empty($c['who'])) { $w = req_role_who((string)($c['role'] ?? '')); if ($w !== '') $c['who'] = $w; }
+        return $c;
+    }, json_decode($r['chain'], true) ?: []);
     $o = ['no' => $r['no'], 'ref' => $r['ref'], 'type' => $r['type'], 'typeName' => REQ_TYPES[$r['type']][1], 'form' => REQ_TYPES[$r['type']][2],
         'status' => $r['status'], 'statusName' => REQ_ST[$r['status']] ?? $r['status'], 'stage' => (int)$r['stage'],
         'chain' => $chain, 'createdAt' => substr($r['created_at'], 0, 16), 'updatedAt' => substr($r['updated_at'], 0, 16),
