@@ -1,8 +1,8 @@
 'use strict';
 /* app-mailtest.js — run the app's OWN mailer.test(to) via its real deliver() path.
    Must be run from /opt/masar/app so relative requires resolve. */
-const { Store } = require('./lib/store');
-const { Mailer } = require('./lib/mailer');
+const { Store } = require('/opt/masar/app/lib/store');
+const { Mailer } = require('/opt/masar/app/lib/mailer');
 const store = new Store('/opt/masar/masar-data');
 const m = new Mailer(store, (...a) => console.log('[mailer]', ...a.map(x => typeof x === 'string' ? x : JSON.stringify(x))));
 const TO = process.argv[2] || 'osama.mo.bonyan@gmail.com';
