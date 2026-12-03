@@ -265,12 +265,12 @@ svg.chart text { font-family: var(--f); font-size: 12px; fill: var(--faint); fon
 .ready .chk { width: 100%; }
 .ready .donut { width: 150px; height: 150px; margin: 0; }
 .ready .donut .c b { font-size: 34px; }
-.chk { display: grid; gap: 10px; }
-.chk > div { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
-.chk .o { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
-.chk .o svg { width: 14px; height: 14px; stroke-width: 2.6; }
-.chk .o.y { background: var(--ok-w); color: var(--ok); } .chk .o.p { background: var(--warn-w); color: var(--warn); }
-.chk b { font-weight: 800; } .chk span { font-size: 12.5px; color: var(--faint); }
+.ready .chk { display: grid; gap: 10px; }
+.ready .chk > div { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.ready .chk .o { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.ready .chk .o svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.ready .chk .o.y { background: var(--ok-w); color: var(--ok); } .ready .chk .o.p { background: var(--warn-w); color: var(--warn); }
+.ready .chk b { font-weight: 800; } .ready .chk span { font-size: 12.5px; color: var(--faint); }
 .tl { list-style: none; margin: 0; padding: 4px 20px 16px; }
 .tl li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 10px 0; position: relative; }
 .tl li::before { content: ""; position: absolute; top: 50px; bottom: -8px; right: 18px; width: 2px; background: var(--line-2); border-radius: 2px; }
@@ -3050,6 +3050,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .pcovc.warn .pcovc-ic{background:color-mix(in srgb,var(--c-warn) 16%,transparent);color:var(--c-warn)}
 .pcovc.mute .pcovc-ic{background:var(--well);color:var(--mute)}
 .pcovc.bad .pcovc-ic{background:color-mix(in srgb,var(--c-bad) 14%,transparent);color:var(--c-bad)}
+.pcovc.sum{cursor:default}.pcovc.sum .pcovc-ic{background:var(--gold-wash);color:var(--gold-d)}
+.pcovc-n b.sumv{font-size:15px;line-height:1.3;white-space:normal;word-break:break-word}
+.pcovc.on{border-color:var(--gold-d);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold-d) 32%,transparent),0 6px 16px -8px rgba(16,28,56,.2)}
+.pcovc.on .go{opacity:1}
 .pcovl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:58vh;overflow:auto}
 .pcovl li{display:flex;align-items:center;gap:11px;padding:10px 8px;border-radius:12px;cursor:pointer;border-bottom:1px solid var(--line-2)}
 .pcovl li:hover{background:var(--soft)}
