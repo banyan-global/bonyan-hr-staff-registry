@@ -1401,6 +1401,11 @@ document.addEventListener('click', function (e) {
   if (b.dataset.fclr === 'all') Object.keys(FCLR).forEach(function (k) { FCLR[k](); }); else if (FCLR[b.dataset.fclr]) FCLR[b.dataset.fclr]();
   render();
 });
+/* فتح قائمة خيارات التوقيع لشهرٍ محدد — من شريط «جميع الأشهر» ومن كشف صفحة الموظف */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-pcmenu]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); var v = String(b.dataset.pcmenu).split('|'); if (v[0] && v[1]) pcCellMenu(v[0], v[1]);
+});
 /* قائمة «المزيد» المنسدلة (details) تُغلق عند النقر خارجها أو Escape */
 document.addEventListener('click', function (e) { document.querySelectorAll('details.dmenu[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('details.dmenu[open]').forEach(function (d) { d.removeAttribute('open'); var s = d.querySelector('summary'); if (s) s.focus(); }); });
@@ -4564,7 +4569,7 @@ function finRcStatus(m, pend) {
   if (m.st === 'wait') return ['warn', pend ? ic('bell') : ic('clock'), pend ? 'بانتظار توقيعك' : 'لم يُؤكَّد صرفه', pend ? 'وصلك طلب توقيع بالبريد' : 'أكّد استلامك إن استلمته'];
   return ['mute', ic('chart'), 'متوقع', 'تقدير يتغيّر بما يُعتمد لاحقًا'];
 }
-function finReceiptsH(p, M, sel, sreq, me) {
+function finReceiptsH(p, M, sel, sreq, me, ref, admin) {
   var live = M.filter(function (m) { return m.st !== 'none'; }); if (!live.length) return '<div class="empty">لا رواتب لهذه السنة.</div>';
   var c = curL(p.cur), SARC = (p.cur && p.cur !== 'SAR' && FX[p.cur]) ? FX[p.cur] : 0, reqset = {}; (sreq || []).forEach(function (y) { reqset[y] = 1; });
   return '<ul class="rcpts">' + live.slice().reverse().map(function (m) {
@@ -4577,7 +4582,7 @@ function finReceiptsH(p, M, sel, sreq, me) {
       '<span class="rcpt-mo"><b>' + mName(m.m) + '</b><small>' + m.m.slice(0, 4) + '</small></span>' +
       '<span class="rcpt-amt"><b>' + fm(m.net) + '</b> <small>' + c + '</small>' + eq + '</span>' +
       '<span class="rcpt-st ' + st[0] + '">' + (m.conf ? '<span class="rcstamp">' + ic('check') + '<span class="rcstamp-t"><b>' + st[2] + '</b><small>' + st[3] + '</small></span></span>' : '<span class="rcpt-sm">' + st[1] + st[2] + '</span><small>' + st[3] + '</small>') + '</span></button>' +
-      '<span class="rcpt-act">' + act + '</span></li>';
+      '<span class="rcpt-act">' + act + ((admin && ref && !me) ? '<button type="button" class="ib pcmopt" data-pcmenu="' + esc(ref) + '|' + m.m + '" aria-label="خيارات التوقيع لهذا الشهر" title="خيارات التوقيع لهذا الشهر">' + ic('cog') + '</button>' : '') + '</span></li>';
   }).join('') + '</ul>';
 }
 function finChartH(p, M, sel) {
@@ -4979,7 +4984,7 @@ function pcAllBody() {
   var body = rows.length ? '<div class="pcall">' + rows.map(function (r) {
       var s = byRef(r.ref), pc = r.status === 'all' ? 'ok' : r.status === 'none' ? 'mute' : 'warn';
       var strip = (r.ms || []).map(function (m) {
-        return '<button type="button" class="pcm ' + m.st + '" data-pcgo="' + esc(m.m) + '" title="' + esc(mName(m.m) + ' ' + m.m.slice(0, 4)) + '">' + ic(ics[m.st] || 'timer') + '<span>' + esc(mName(m.m)) + '</span></button>';
+        return '<button type="button" class="pcm ' + m.st + '" data-pcmenu="' + esc(r.ref) + '|' + esc(m.m) + '" title="' + esc(mName(m.m) + ' ' + m.m.slice(0, 4) + ' — خيارات التوقيع') + '">' + ic(ics[m.st] || 'timer') + '<span>' + esc(mName(m.m)) + '</span></button>';
       }).join('');
       return '<div class="pcall-r"><div class="pcall-who"><button type="button" class="person click" data-pstat="' + esc(r.ref) + '" title="عرض بياناته وإحصاءاته">' + (s ? av(s) : tile('slate', 'user')) + '<span class="pmeta"><b>' + esc(r.name) + '</b><small>' + esc(r.entity || '—') + '</small></span></button><span class="pill ' + pc + '"><i></i>' + r.signed + '/' + r.due + ' موقّع</span></div><div class="pcall-strip">' + strip + '</div></div>';
     }).join('') + '</div>'
@@ -5018,7 +5023,7 @@ function payPersonDrawer(ref) {
       kpi('gold', 'coins', R0(L.tot), 'ر.س', 'المصاريف', 'دون الرواتب · ' + yr) +
       kpi('emerald', 'coins', R0(L.inn), 'ر.س', 'دائن', '') +
       kpi('sapphire', 'building', R0(L.out), 'ر.س', 'مدين', '') + '</div>';
-    var list = '<div class="ps-sec">كشف استلام الرواتب</div><div class="ps-rc">' + finReceiptsH(p, finMonths(p), -1, [], false) + '</div>';
+    var list = '<div class="ps-sec">كشف استلام الرواتب</div><div class="ps-rc">' + finReceiptsH(p, finMonths(p), -1, [], false, ref, can('pay') || can('settings')) + '</div>';
     b.innerHTML = info + kp + list;
   }).catch(function (e) { var b = el.querySelector('#psBody'); if (b) b.innerHTML = '<div class="empty">' + esc(errText(e)) + '</div>'; });
 }
@@ -5053,7 +5058,7 @@ function payRecordH(s) {
       '<div class="finstat ok"><span class="fs-ic">' + ic('check') + '</span><div><b>' + signed + '</b><span>' + (signed === 1 ? 'شهر موقّع' : 'أشهر موقّعة') + '</span></div></div>' +
       '<div class="finstat warn"><span class="fs-ic">' + ic('clock') + '</span><div><b>' + pend + '</b><span>بانتظار التوقيع</span></div></div>' +
       '<div class="finstat info"><span class="fs-ic">' + ic('coins') + '</span><div><b>' + fm(Math.round(recv)) + '</b><span>المستلَم في ' + yr + ' (' + esc(cl) + ')</span></div></div></div>';
-    sig = stats + '<div class="finsec">كشف استلام الرواتب · ' + yr + '</div>' + finReceiptsH(p, finMonths(p), -1, [], false);
+    sig = stats + '<div class="finsec">كشف استلام الرواتب · ' + yr + '</div>' + finReceiptsH(p, finMonths(p), -1, [], false, ref, can('pay') || can('settings'));
   }
   return '<div class="finrec">' + head + yrbar + bank + sig + '</div>';
 }
@@ -5077,28 +5082,76 @@ function pcRetroAsk() {
   };
   draw();
 }
-function pcSend(scope, extra, undo, done) {
-  return api(Object.assign({ action: 'payConfirm', month: PCF.month, scope: scope, undo: undo ? 1 : 0 }, extra || {})).then(function (j) {
-    finDrop(); seed('pc:' + PCF.month, Object.assign({}, (CACHE['pc:' + PCF.month] || {}).data || {}, { month: PCF.month, months: ((pcData().data || {}).months), rows: j.rows }));
+function pcSend(scope, extra, undo, done, ym) {
+  var m = ym || PCF.month;
+  return api(Object.assign({ action: 'payConfirm', month: m, scope: scope, undo: undo ? 1 : 0 }, extra || {})).then(function (j) {
+    finDrop(); seed('pc:' + m, Object.assign({}, (CACHE['pc:' + m] || {}).data || {}, { month: m, months: ((pcData().data || {}).months), rows: j.rows }));
     PCF.sel = {}; if (done) done(); render(); toast(undo ? 'أُلغي تأكيد الصرف' : (j.count ? 'أُكّد صرف ' + nq(j.count, 'راتب واحد', 'راتبين', 'رواتب', 'راتبًا') + ' ووصل أصحابها تنبيه' : 'لا رواتب جديدة للتأكيد'));
   });
 }
-function pcAsk(scope, extra, n, what) {
-  var mlab = mName(PCF.month) + ' ' + PCF.month.slice(0, 4);
+function pcAsk(scope, extra, n, what, ym) {
+  var m = ym || PCF.month, mlab = mName(m) + ' ' + m.slice(0, 4);
   var el = layer('pcLayer', { tile: tile('emerald', 'check'), t: 'تأكيد صرف رواتب ' + mlab, p: what },
     '<p style="margin:0 0 12px">سيُسجَّل أن رواتب <b>' + nq(n, 'منسوب واحد', 'منسوبَين', 'منسوبين', 'منسوبًا') + '</b> لشهر ' + mlab + ' صُرفت، ويظهر ذلك لكل منهم في «سجلي المالي» مع تنبيه. يمكن التراجع لاحقًا لكل منسوب.</p>' +
-    '<div class="form"><div class="fld"><label for="pcPaid">شهر الصرف الفعلي</label><input id="pcPaid" type="month" value="' + PCF.month + '" max="' + ymNow2() + '"><small class="fhint">الشهر الذي سُلِّم فيه الراتب فعلًا (افتراضيًا شهر الراتب نفسه).</small></div>' +
+    '<div class="form"><div class="fld"><label for="pcPaid">شهر الصرف الفعلي</label><input id="pcPaid" type="month" value="' + m + '" max="' + ymNow2() + '"><small class="fhint">الشهر الذي سُلِّم فيه الراتب فعلًا (افتراضيًا شهر الراتب نفسه).</small></div>' +
     fldH('pcNote', 'ملاحظة', '<textarea id="pcNote" maxlength="300" placeholder="اختياري: مثل رقم الحوالة أو البنك"></textarea>', false, true) + '</div>',
     '<div class="lerr" role="alert"></div><button class="btn" data-lyclose="1">إلغاء</button><button class="btn goldb" id="pcGo">' + ic('check') + 'تأكيد الصرف</button>', 'anm');
-  el.querySelector('#pcGo').onclick = function () { var b = this; b.disabled = true; pcSend(scope, Object.assign({ note: el.querySelector('#pcNote').value, paidYm: el.querySelector('#pcPaid').value || PCF.month }, extra), false, function () { el.close(); }).catch(function (e) { b.disabled = false; el.querySelector('.lerr').textContent = errText(e); }); };
+  el.querySelector('#pcGo').onclick = function () { var b = this; b.disabled = true; pcSend(scope, Object.assign({ note: el.querySelector('#pcNote').value, paidYm: el.querySelector('#pcPaid').value || m }, extra), false, function () { el.close(); }, m).catch(function (e) { b.disabled = false; el.querySelector('.lerr').textContent = errText(e); }); };
 }
 /* إرسال طلب توقيع استلام للمنسوب (بريد + تنبيه، ثم تذكير تلقائي بعد يوم) */
-function pcReq(scope, extra) {
-  return api(Object.assign({ action: 'paySignReq', month: PCF.month, scope: scope }, extra || {})).then(function (j) {
-    finDrop(); seed('pc:' + PCF.month, Object.assign({}, (CACHE['pc:' + PCF.month] || {}).data || {}, { month: PCF.month, months: ((pcData().data || {}).months), rows: j.rows }));
+function pcReq(scope, extra, ym) {
+  var m = ym || PCF.month;
+  return api(Object.assign({ action: 'paySignReq', month: m, scope: scope }, extra || {})).then(function (j) {
+    finDrop(); seed('pc:' + m, Object.assign({}, (CACHE['pc:' + m] || {}).data || {}, { month: m, months: ((pcData().data || {}).months), rows: j.rows }));
     PCF.sel = {}; render();
     toast(j.count ? 'أُرسل طلب التوقيع إلى ' + nq(j.count, 'منسوب واحد', 'منسوبين', 'منسوبين', 'منسوبًا') + (j.noMail ? ' · ' + j.noMail + ' بلا بريد' : '') : (j.noMail ? 'لا بريد مسجّل لمن اخترت' : 'لا أحد بحاجة إلى طلب توقيع'));
   });
+}
+/* إزالة التوقيع ثم إرسال طلب توقيع للمنسوب — لشهرٍ محدد */
+function pcResetDo(ref, ym, done) {
+  return api({ action: 'paySignReset', month: ym, ref: ref }).then(function (j) {
+    finDrop(); seed('pc:' + ym, Object.assign({}, (CACHE['pc:' + ym] || {}).data || {}, { month: ym, months: ((pcData().data || {}).months), rows: j.rows }));
+    if (done) done(); render(); toast(j.sent ? 'أُزيل التوقيع وأُرسل طلب التوقيع للمنسوب ليوقّع بنفسه' : 'أُزيل التوقيع · لا بريد مسجّل للمنسوب');
+  });
+}
+/* قائمة خيارات التوقيع لمنسوبٍ في شهرٍ محدد — تُفتح من شريط الأشهر ومن صفحة الموظف */
+function pcCellMenu(ref, ym) {
+  if (!ref || !ym) return;
+  var s = byRef(ref), sys = can('settings'), payp = can('pay');
+  var open = function (d) {
+    var r = (d.rows || []).filter(function (x) { return x.ref === ref; })[0];
+    var future = ym > ymNow2(), cur = ym === ymNow2(), locked = future || cur, mlab = mName(ym) + ' ' + ym.slice(0, 4);
+    var stc = !r ? 'mute' : r.conf ? 'ok' : r.unrecv ? 'bad' : locked ? 'mute' : r.req ? 'info' : 'warn';
+    var sti = !r ? 'clock' : r.conf ? 'check' : r.unrecv ? 'x' : r.req ? 'bell' : 'clock';
+    var stt = !r ? 'لا راتب مسجّل لهذا الشهر' : r.conf ? ('مُوقّع إلكترونيًا' + (r.conf.by ? ' · ' + (r.conf.kind === 'self' ? 'وقّعه المنسوب' : r.conf.kind === 'system' ? 'سُجّل تلقائيًا' : 'أكّده ' + r.conf.by) : '')) : r.unrecv ? 'أبلغ المنسوب بعدم الاستلام' : future ? 'شهر لم يأتِ بعد' : cur ? 'الشهر لم ينتهِ — يبدأ التوقيع بعد انتهائه' : r.req ? 'بانتظار توقيع المنسوب · أُرسل الطلب' : 'بانتظار التوقيع';
+    var B = function (icn, lbl, act, cls) { return '<button type="button" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '">' + ic(icn) + esc(lbl) + '</button>'; };
+    var acts = [];
+    if (r && !locked) {
+      if (r.conf) {
+        if (sys) acts.push(B('refresh', 'إزالة التوقيع', 'undo'));
+        if (sys && r.mail) acts.push(B('bell', 'إزالة التوقيع وإعادة إرساله', 'resend'));
+      } else {
+        if (sys) acts.push(B('check', 'توقيع نيابةً عن المنسوب', 'sign', 'goldb'));
+        if (payp && r.mail) acts.push(B('bell', r.req ? 'إعادة إرسال طلب التوقيع' : 'إرسال طلب توقيع للمنسوب', 'req'));
+        if (payp && !r.mail) acts.push('<div class="pcmenu-no">' + ic('bell') + 'لا بريد مسجّل للمنسوب لإرسال الطلب</div>');
+      }
+    }
+    if (sys && can('edit')) acts.push(B('history', 'سجل الراتب', 'salh'));
+    acts.push(B('calendar', 'عرض كشف ' + mName(ym) + ' كاملًا', 'go'));
+    var body = '<div class="pcmenu"><div class="pcmenu-st ' + stc + '">' + ic(sti) + '<span>' + esc(stt) + '</span></div><div class="pcmenu-acts">' + acts.join('') + '</div></div>';
+    var el = layer('pcmLayer', { tile: s ? av(s) : tile('slate', 'user'), t: (s ? s.name : ref), p: mlab + ' · خيارات التوقيع' }, body, '<button class="btn" data-lyclose="1">إغلاق</button>', 'anm');
+    el.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { var a = b.dataset.act;
+      if (a === 'go') { el.close(); PCF.month = ym; PCF.sel = {}; if (view !== 'payroll') { if (location.hash.slice(1) !== 'payroll') { location.hash = 'payroll'; return; } } render(); setTimeout(function () { var t = document.getElementById('paysign'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); return; }
+      if (a === 'salh') { el.close(); salHist(ref); return; }
+      if (a === 'sign') { el.close(); pcAsk('refs', { refs: [ref] }, 1, (s ? s.name : '') + ' · ' + mlab, ym); return; }
+      b.disabled = true;
+      if (a === 'undo') pcSend('refs', { refs: [ref] }, true, function () { el.close(); }, ym).catch(function (e) { b.disabled = false; toast(errText(e)); });
+      else if (a === 'req') pcReq('refs', { refs: [ref] }, ym).then(function () { el.close(); }).catch(function (e) { b.disabled = false; toast(errText(e)); });
+      else if (a === 'resend') pcResetDo(ref, ym, function () { el.close(); }).catch(function (e) { b.disabled = false; toast(errText(e)); });
+    }; });
+  };
+  var cached = CACHE['pc:' + ym] && CACHE['pc:' + ym].data;
+  if (cached) open(cached); else api({ action: 'payConfList', month: ym }).then(function (j) { seed('pc:' + ym, j); open(j); }).catch(function (e) { toast(errText(e)); });
 }
 function salHist(ref) {
   api({ action: 'salHistGet', ref: ref }).then(function (h) {
@@ -5138,7 +5191,6 @@ bindHrx = function () {
     api({ action: 'paySignReset', month: PCF.month, ref: ref }).then(function (j) { finDrop(); seed('pc:' + PCF.month, Object.assign({}, (CACHE['pc:' + PCF.month] || {}).data || {}, { month: PCF.month, months: ((pcData().data || {}).months), rows: j.rows })); render(); toast(j.sent ? 'أُزيل التوقيع وأُرسل طلب التوقيع للمنسوب ليوقّع بنفسه' : 'أُزيل التوقيع · لا بريد مسجّل للمنسوب'); }).catch(function (e) { b.disabled = false; toast(errText(e)); }); }; });
   document.querySelectorAll('[data-salh]').forEach(function (b) { b.onclick = function () { salHist(b.dataset.salh); }; });
   document.querySelectorAll('[data-pstat]').forEach(function (b) { b.onclick = function () { payPersonDrawer(b.dataset.pstat); }; });
-  document.querySelectorAll('[data-pcgo]').forEach(function (b) { b.onclick = function () { PCF.month = b.dataset.pcgo; PCF.sel = {}; render(); }; });
   var sb = document.getElementById('pcSel'); if (sb) sb.onclick = function () { var refs = Object.keys(PCF.sel).filter(function (k) { return PCF.sel[k]; }); pcAsk('refs', { refs: refs }, refs.length, 'المنسوبون المحددون'); };
   var rqs = document.getElementById('pcReqSel'); if (rqs) rqs.onclick = function () { var refs = Object.keys(PCF.sel).filter(function (k) { return PCF.sel[k]; }); rqs.disabled = true; pcReq('refs', { refs: refs }).catch(function (e) { rqs.disabled = false; toast(errText(e)); }); };
   var ab = document.getElementById('pcAll'); if (ab) ab.onclick = function () { var n = (PCF.ent ? d.rows.filter(function (r) { return r.entity === PCF.ent; }) : d.rows).filter(function (r) { return !r.conf; }).length; if (PCF.ent) pcAsk('entity', { entity: PCF.ent }, n, 'كل منسوبي ' + PCF.ent); else pcAsk('all', {}, n, 'كل المنسوبين'); };
