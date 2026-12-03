@@ -2652,6 +2652,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .elg.lg{width:46px;height:46px}
 .elg.lg img{width:100%;height:100%;object-fit:contain}
 #pcLayer, #shLayer, #csLayer, #peLayer, #oeLayer, #exLayer, #psLayer, #pcovLayer { position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
+#pcmLayer { position: fixed; inset: 0; z-index: 96; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
+.mdl.pcmm { width: min(460px, 100%); }
 /* الهيكل التنظيمي */
 .orgx{display:flex;flex-direction:column;align-items:center;gap:0;padding:8px 0 4px}
 .orgx .otier{display:flex;justify-content:center;flex-wrap:wrap;gap:16px;width:100%}

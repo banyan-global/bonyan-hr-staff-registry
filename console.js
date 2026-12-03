@@ -5139,7 +5139,7 @@ function pcCellMenu(ref, ym) {
     if (sys && can('edit')) acts.push(B('history', 'سجل الراتب', 'salh'));
     acts.push(B('calendar', 'عرض كشف ' + mName(ym) + ' كاملًا', 'go'));
     var body = '<div class="pcmenu"><div class="pcmenu-st ' + stc + '">' + ic(sti) + '<span>' + esc(stt) + '</span></div><div class="pcmenu-acts">' + acts.join('') + '</div></div>';
-    var el = layer('pcmLayer', { tile: s ? av(s) : tile('slate', 'user'), t: (s ? s.name : ref), p: mlab + ' · خيارات التوقيع' }, body, '<button class="btn" data-lyclose="1">إغلاق</button>', 'anm');
+    var el = layer('pcmLayer', { tile: s ? av(s) : tile('slate', 'user'), t: (s ? s.name : ref), p: mlab + ' · خيارات التوقيع' }, body, '<button class="btn" data-lyclose="1">إغلاق</button>', 'pcmm');
     el.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { var a = b.dataset.act;
       if (a === 'go') { el.close(); PCF.month = ym; PCF.sel = {}; if (view !== 'payroll') { if (location.hash.slice(1) !== 'payroll') { location.hash = 'payroll'; return; } } render(); setTimeout(function () { var t = document.getElementById('paysign'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); return; }
       if (a === 'salh') { el.close(); salHist(ref); return; }
