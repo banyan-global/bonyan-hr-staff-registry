@@ -1404,7 +1404,7 @@ document.addEventListener('click', function (e) {
 /* فتح قائمة خيارات التوقيع لشهرٍ محدد — من شريط «جميع الأشهر» ومن كشف صفحة الموظف */
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('[data-pcmenu]'); if (!b) return;
-  e.preventDefault(); e.stopPropagation(); var v = String(b.dataset.pcmenu).split('|'); if (v[0] && v[1]) pcCellMenu(v[0], v[1]);
+  e.preventDefault(); e.stopPropagation(); var v = String(b.dataset.pcmenu).split('|'); if (v[0] && v[1]) pcCellMenu(v[0], v[1], b);
 });
 /* قائمة «المزيد» المنسدلة (details) تُغلق عند النقر خارجها أو Escape */
 document.addEventListener('click', function (e) { document.querySelectorAll('details.dmenu[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); }); });
@@ -4989,7 +4989,7 @@ function pcAllBody() {
       return '<div class="pcall-r"><div class="pcall-who"><button type="button" class="person click" data-pstat="' + esc(r.ref) + '" title="عرض بياناته وإحصاءاته">' + (s ? av(s) : tile('slate', 'user')) + '<span class="pmeta"><b>' + esc(r.name) + '</b><small>' + esc(r.entity || '—') + '</small></span></button><span class="pill ' + pc + '"><i></i>' + r.signed + '/' + r.due + ' موقّع</span></div><div class="pcall-strip">' + strip + '</div></div>';
     }).join('') + '</div>'
     : '<div class="emptyx">' + tile('emerald', 'wallet') + '<b>' + (d.rows.length ? 'لا أحد في هذه التصفية' : 'لا رواتب مسجّلة') + '</b><p>تظهر هنا تواقيع المنسوبين عبر أشهر السنة.</p></div>';
-  return bar + pn('emerald', 'calendar', 'جميع الأشهر · ' + d.year, 'توقيع كل منسوب عبر أشهر السنة — اضغط أي شهر للانتقال إليه', '', '<div class="pb">' + body + '</div>');
+  return bar + pn('emerald', 'calendar', 'جميع الأشهر · ' + d.year, 'توقيع كل منسوب عبر أشهر السنة — اضغط أي شهر لخيارات توقيعه', '', '<div class="pb">' + body + '</div>');
 }
 function pcSig(r, locked) {
   if (r.conf) { var who = r.conf.kind === 'self' ? 'وقّعه المنسوب' : r.conf.kind === 'system' ? 'سُجّل تلقائيًا' : 'أكّده ' + esc(r.conf.by); var paid = r.conf.paid && r.conf.paid !== PCF.month ? ' · صُرف في ' + mName(r.conf.paid) : '';
@@ -5115,8 +5115,28 @@ function pcResetDo(ref, ym, done) {
   });
 }
 /* قائمة خيارات التوقيع لمنسوبٍ في شهرٍ محدد — تُفتح من شريط الأشهر ومن صفحة الموظف */
-function pcCellMenu(ref, ym) {
+/* إغلاق القائمة المنبثقة لخيارات الشهر */
+function pcPopClose() {
+  var p = document.getElementById('pcPop'), sc = document.getElementById('pcPopScrim');
+  if (p) p.remove(); if (sc) sc.remove();
+  if (pcPopClose._on) { window.removeEventListener('scroll', pcPopClose._on, true); window.removeEventListener('resize', pcPopClose._on); document.removeEventListener('keydown', pcPopClose._esc); pcPopClose._on = null; }
+}
+/* موضع القائمة المنبثقة بجانب زرّ الشهر: تحته إن اتّسع المكان وإلا فوقه، مع سهمٍ يشير إليه */
+function pcPopPlace(pop, anchor) {
+  var m = 8, pw = pop.offsetWidth, ph = pop.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+  var a = anchor ? anchor.getBoundingClientRect() : { left: W / 2 - 1, right: W / 2 + 1, top: H / 2, bottom: H / 2, width: 2, height: 0 };
+  var above = (a.bottom + m + ph > H - m) && (a.top - m - ph > m);
+  var top = above ? a.top - m - ph : a.bottom + m;
+  var left = a.right - pw; if (left < m) left = m; if (left + pw > W - m) left = W - m - pw;
+  var ax = (left + pw) - (a.left + a.width / 2); ax = Math.max(18, Math.min(pw - 30, ax));
+  pop.style.top = Math.round(top) + 'px'; pop.style.left = Math.round(left) + 'px';
+  pop.style.setProperty('--ax', Math.round(ax) + 'px');
+  pop.style.setProperty('--po', (above ? 'bottom ' : 'top ') + Math.round(pw - ax) + 'px');
+  pop.classList.toggle('above', above);
+}
+function pcCellMenu(ref, ym, anchor) {
   if (!ref || !ym) return;
+  pcPopClose();
   var s = byRef(ref), sys = can('settings'), payp = can('pay');
   var open = function (d) {
     var r = (d.rows || []).filter(function (x) { return x.ref === ref; })[0];
@@ -5124,30 +5144,38 @@ function pcCellMenu(ref, ym) {
     var stc = !r ? 'mute' : r.conf ? 'ok' : r.unrecv ? 'bad' : locked ? 'mute' : r.req ? 'info' : 'warn';
     var sti = !r ? 'clock' : r.conf ? 'check' : r.unrecv ? 'x' : r.req ? 'bell' : 'clock';
     var stt = !r ? 'لا راتب مسجّل لهذا الشهر' : r.conf ? ('مُوقّع إلكترونيًا' + (r.conf.by ? ' · ' + (r.conf.kind === 'self' ? 'وقّعه المنسوب' : r.conf.kind === 'system' ? 'سُجّل تلقائيًا' : 'أكّده ' + r.conf.by) : '')) : r.unrecv ? 'أبلغ المنسوب بعدم الاستلام' : future ? 'شهر لم يأتِ بعد' : cur ? 'الشهر لم ينتهِ — يبدأ التوقيع بعد انتهائه' : r.req ? 'بانتظار توقيع المنسوب · أُرسل الطلب' : 'بانتظار التوقيع';
-    var B = function (icn, lbl, act, cls) { return '<button type="button" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '">' + ic(icn) + esc(lbl) + '</button>'; };
+    var B = function (icn, lbl, act, vr) { return '<button type="button" class="pcpop-b' + (vr ? ' ' + vr : '') + '" data-act="' + act + '"><span class="pcpop-bi">' + ic(icn) + '</span><span class="pcpop-bl">' + esc(lbl) + '</span>' + ic('back') + '</button>'; };
     var acts = [];
     if (r && !locked) {
       if (r.conf) {
-        if (sys) acts.push(B('refresh', 'إزالة التوقيع', 'undo'));
-        if (sys && r.mail) acts.push(B('bell', 'إزالة التوقيع وإعادة إرساله', 'resend'));
+        if (sys) acts.push(B('refresh', 'إزالة التوقيع', 'undo', 'bad'));
+        if (sys && r.mail) acts.push(B('bell', 'إزالة التوقيع وإعادة إرساله', 'resend', 'info'));
       } else {
-        if (sys) acts.push(B('check', 'توقيع نيابةً عن المنسوب', 'sign', 'goldb'));
-        if (payp && r.mail) acts.push(B('bell', r.req ? 'إعادة إرسال طلب التوقيع' : 'إرسال طلب توقيع للمنسوب', 'req'));
-        if (payp && !r.mail) acts.push('<div class="pcmenu-no">' + ic('bell') + 'لا بريد مسجّل للمنسوب لإرسال الطلب</div>');
+        if (sys) acts.push(B('check', 'توقيع نيابةً عن المنسوب', 'sign', 'gold'));
+        if (payp && r.mail) acts.push(B('bell', r.req ? 'إعادة إرسال طلب التوقيع' : 'إرسال طلب توقيع للمنسوب', 'req', 'info'));
+        if (payp && !r.mail) acts.push('<div class="pcpop-no">' + ic('bell') + 'لا بريد مسجّل للمنسوب</div>');
       }
     }
     if (sys && can('edit')) acts.push(B('history', 'سجل الراتب', 'salh'));
     acts.push(B('calendar', 'عرض كشف ' + mName(ym) + ' كاملًا', 'go'));
-    var body = '<div class="pcmenu"><div class="pcmenu-st ' + stc + '">' + ic(sti) + '<span>' + esc(stt) + '</span></div><div class="pcmenu-acts">' + acts.join('') + '</div></div>';
-    var el = layer('pcmLayer', { tile: s ? av(s) : tile('slate', 'user'), t: (s ? s.name : ref), p: mlab + ' · خيارات التوقيع' }, body, '<button class="btn" data-lyclose="1">إغلاق</button>', 'pcmm');
-    el.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { var a = b.dataset.act;
-      if (a === 'go') { el.close(); PCF.month = ym; PCF.sel = {}; if (view !== 'payroll') { if (location.hash.slice(1) !== 'payroll') { location.hash = 'payroll'; return; } } render(); setTimeout(function () { var t = document.getElementById('paysign'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); return; }
-      if (a === 'salh') { el.close(); salHist(ref); return; }
-      if (a === 'sign') { el.close(); pcAsk('refs', { refs: [ref] }, 1, (s ? s.name : '') + ' · ' + mlab, ym); return; }
+    var sc = document.createElement('div'); sc.className = 'pcpop-scrim'; sc.id = 'pcPopScrim';
+    var pop = document.createElement('div'); pop.className = 'pcpop'; pop.id = 'pcPop';
+    pop.innerHTML = '<div class="pcpop-hd">' + (s ? av(s) : tile('slate', 'user')) + '<div class="pcpop-t"><b>' + esc(s ? s.name : ref) + '</b><small>' + esc(mlab) + '</small></div></div>' +
+      '<div class="pcpop-st ' + stc + '">' + ic(sti) + '<span>' + esc(stt) + '</span></div>' +
+      '<div class="pcpop-acts">' + acts.join('') + '</div>';
+    document.body.appendChild(sc); document.body.appendChild(pop);
+    pcPopPlace(pop, anchor);
+    pcPopClose._on = function () { pcPopClose(); }; pcPopClose._esc = function (e) { if (e.key === 'Escape') pcPopClose(); };
+    window.addEventListener('scroll', pcPopClose._on, true); window.addEventListener('resize', pcPopClose._on); document.addEventListener('keydown', pcPopClose._esc);
+    sc.onclick = function () { pcPopClose(); };
+    pop.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { var a = b.dataset.act;
+      if (a === 'go') { pcPopClose(); PCF.month = ym; PCF.sel = {}; if (view !== 'payroll' && location.hash.slice(1) !== 'payroll') { location.hash = 'payroll'; return; } render(); setTimeout(function () { var t = document.getElementById('paysign'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); return; }
+      if (a === 'salh') { pcPopClose(); salHist(ref); return; }
+      if (a === 'sign') { pcPopClose(); pcAsk('refs', { refs: [ref] }, 1, (s ? s.name : '') + ' · ' + mlab, ym); return; }
       b.disabled = true;
-      if (a === 'undo') pcSend('refs', { refs: [ref] }, true, function () { el.close(); }, ym).catch(function (e) { b.disabled = false; toast(errText(e)); });
-      else if (a === 'req') pcReq('refs', { refs: [ref] }, ym).then(function () { el.close(); }).catch(function (e) { b.disabled = false; toast(errText(e)); });
-      else if (a === 'resend') pcResetDo(ref, ym, function () { el.close(); }).catch(function (e) { b.disabled = false; toast(errText(e)); });
+      if (a === 'undo') pcSend('refs', { refs: [ref] }, true, function () { pcPopClose(); }, ym).catch(function (e) { b.disabled = false; toast(errText(e)); });
+      else if (a === 'req') pcReq('refs', { refs: [ref] }, ym).then(function () { pcPopClose(); }).catch(function (e) { b.disabled = false; toast(errText(e)); });
+      else if (a === 'resend') pcResetDo(ref, ym, function () { pcPopClose(); }).catch(function (e) { b.disabled = false; toast(errText(e)); });
     }; });
   };
   var cached = CACHE['pc:' + ym] && CACHE['pc:' + ym].data;
