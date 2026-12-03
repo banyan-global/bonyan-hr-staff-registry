@@ -287,18 +287,21 @@ function pay_year_overview(array $b): array {
         if (in_array($r['ref'], $hide, true)) continue;
         $s = staff_get($r['ref']); if (!$s) continue;
         if (fin_num($s['data']['salary'] ?? '') <= 0 && !q1('SELECT id FROM salary_hist WHERE ref=? LIMIT 1', [$r['ref']])) continue;
-        $f = fin_salary($r['ref'], $year); $due = 0; $signed = 0; $unrecv = 0; $pending = 0; $net = 0.0;
+        $f = fin_salary($r['ref'], $year); $due = 0; $signed = 0; $unrecv = 0; $pending = 0; $net = 0.0; $ms = [];
         foreach ($f['months'] as $m) {
             if ($m['st'] === 'none' || $m['st'] === 'proj') continue;
             $due++;
             if (!empty($m['conf'])) { $signed++; $net += (float)$m['net']; }
             elseif (!empty($m['unrecv'])) $unrecv++;
             else $pending++;
+            /* حالة مضغوطة لكل شهر لعرض «جميع الأشهر»: موقّع / عدم استلام / الشهر الحالي / بانتظار */
+            $pst = !empty($m['conf']) ? 'ok' : (!empty($m['unrecv']) ? 'nr' : ($m['st'] === 'due' ? 'cur' : 'wait'));
+            $ms[] = ['m' => $m['m'], 'st' => $pst, 'net' => round((float)($m['net'] ?? 0), 2)];
         }
         if ($due === 0) continue;
         $status = $signed >= $due ? 'all' : ($signed > 0 ? 'partial' : 'none');
         $cnt[$status]++; if ($unrecv > 0) $cnt['unrecv']++;
-        $rows[] = ['ref' => $r['ref'], 'name' => staff_name($s), 'entity' => (string)($s['data']['entity'] ?? ''), 'cur' => $f['cur'], 'due' => $due, 'signed' => $signed, 'unrecv' => $unrecv, 'pending' => $pending, 'net' => round($net, 2), 'status' => $status];
+        $rows[] = ['ref' => $r['ref'], 'name' => staff_name($s), 'entity' => (string)($s['data']['entity'] ?? ''), 'cur' => $f['cur'], 'due' => $due, 'signed' => $signed, 'unrecv' => $unrecv, 'pending' => $pending, 'net' => round($net, 2), 'status' => $status, 'ms' => $ms];
     }
     usort($rows, fn($a, $b) => strcmp($a['entity'], $b['entity']) ?: strcmp($a['name'], $b['name']));
     return ['ok' => true, 'year' => $year, 'rows' => $rows, 'counts' => $cnt, 'staff' => count($rows)];
