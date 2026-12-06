@@ -89,7 +89,8 @@ function sso_enter(): void {
 
     $email = (string)$d['sub'];
     $u = q1('SELECT * FROM users WHERE email=?', [$email]);
-    if (!$u || empty($u['active'])) $fail('no_account');                          /* قاصر على أصحاب الحسابات الفعّالة */
+    if (!$u) $u = ensure_staff_user($email);                                      /* تهيئة تلقائية: ينشئ حساب الموظف من سجله الموثّق كما في مسار الرمز (auth_start)، فلا يُحبس الموظف خارج المنصة عند تفعيل otp_restrict */
+    if (!$u || empty($u['active'])) $fail('no_account');                          /* قاصر على أصحاب الحسابات الفعّالة (المنشأة سابقًا أو المهيّأة الآن من سجل موثّق) */
     if (!empty($u['locked_until']) && $u['locked_until'] > now()) $fail('locked');
     if (($u['role'] ?? '') === 'staff' && !empty($u['staff_ref']) && function_exists('staff_verified') && !staff_verified((string)$u['staff_ref'])) $fail('unverified');
 
