@@ -462,7 +462,8 @@ function pay_signreq_send(array $b): array {
     elseif ($scope !== 'all') throw new HttpError('حدّد لمن تُرسل طلب التوقيع');
     $n = 0; $noMail = 0; $signed = 0; $remindAt = date('Y-m-d H:i:s', strtotime('+1 day')); $send = [];
     foreach ($rows as $r) {
-        if ($r['conf']) { $signed++; continue; }
+        /* لا يُرسَل طلب (ولا تذكير) لمن حُسم أمره: وقّع الاستلام أو أبلغ بعدم الاستلام */
+        if ($r['conf'] || !empty($r['unrecv'])) { $signed++; continue; }
         if (empty($r['mail'])) { $noMail++; continue; }
         $ex = q1("SELECT id FROM pay_signreq WHERE ym=? AND ref=?", [$ym, $r['ref']]);
         if ($ex) q("UPDATE pay_signreq SET status='pending', sent_at=?, sent_by=?, reminded=0, remind_at=?, done_at=NULL WHERE id=?", [now(), hrp_label($u), $remindAt, $ex['id']]);

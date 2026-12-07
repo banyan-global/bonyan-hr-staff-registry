@@ -5150,6 +5150,9 @@ function pcCellMenu(ref, ym, anchor) {
       if (r.conf) {
         if (sys) acts.push(B('refresh', 'إزالة التوقيع', 'undo', 'bad'));
         if (sys && r.mail) acts.push(B('bell', 'إزالة التوقيع وإعادة إرساله', 'resend', 'info'));
+      } else if (r.unrecv) {
+        if (sys) acts.push(B('check', 'تصحيح: توقيع الاستلام نيابةً عنه', 'sign', 'gold'));
+        acts.push('<div class="pcpop-no">' + ic('x') + 'أبلغ بعدم الاستلام — لا تُرسَل له طلبات توقيع</div>');
       } else {
         if (sys) acts.push(B('check', 'توقيع نيابةً عن المنسوب', 'sign', 'gold'));
         if (payp && r.mail) acts.push(B('bell', r.req ? 'إعادة إرسال طلب التوقيع' : 'إرسال طلب توقيع للمنسوب', 'req', 'info'));
