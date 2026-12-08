@@ -685,11 +685,11 @@
     var nd = cal === 'h' ? hDays(p.y, p.m) : gDays(p.y, p.m);
     var inv = err ? ' aria-invalid="true"' : '';
     var opt = function (val, lbl, sel) { return '<option value="' + val + '"' + (sel ? ' selected' : '') + '>' + esc(lbl) + '</option>'; };
-    var dd = '<select class="inp dp-s" data-dpk="d" aria-label="' + esc(t('dp.day')) + '"' + inv + '>' + opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('') + '</select>';
-    var mm = '<select class="inp dp-s dp-m" data-dpk="m" aria-label="' + esc(t('dp.month')) + '"' + inv + '>' + opt('', t('dp.month')) + Array.apply(null, Array(12)).map(function (_, i) {
+    var dd = '<select class="inp dp-s" data-native data-dpk="d" aria-label="' + esc(t('dp.day')) + '"' + inv + '>' + opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('') + '</select>';
+    var mm = '<select class="inp dp-s dp-m" data-native data-dpk="m" aria-label="' + esc(t('dp.month')) + '"' + inv + '>' + opt('', t('dp.month')) + Array.apply(null, Array(12)).map(function (_, i) {
       return opt(i + 1, dispNum(('0' + (i + 1)).slice(-2)) + ' · ' + (cal === 'h' ? (HMONTHS[L] || HMONTHS.en)[i] : gMonthName(i, L)), p.m === i + 1);
     }).join('') + '</select>';
-    var yr = '<select class="inp dp-s" data-dpk="y" aria-label="' + esc(t('dp.year')) + '"' + inv + '>' + opt('', t('dp.year')) + years.map(function (y) { return opt(y, dispNum(y) + (cal === 'h' ? (L === 'ar' ? ' هـ' : ' AH') : ''), p.y === y); }).join('') + '</select>';
+    var yr = '<select class="inp dp-s" data-native data-dpk="y" aria-label="' + esc(t('dp.year')) + '"' + inv + '>' + opt('', t('dp.year')) + years.map(function (y) { return opt(y, dispNum(y) + (cal === 'h' ? (L === 'ar' ? ' هـ' : ' AH') : ''), p.y === y); }).join('') + '</select>';
     return '<div class="dp' + (cal === 'h' ? ' is-h' : '') + '" data-dp="' + esc(path) + '" id="' + id + '" role="group"' + desc + '>' +
       '<div class="dp-row">' + dd + mm + yr + '</div>' +
       '<div class="dp-cal" role="radiogroup" aria-label="' + esc(t('dp.cal')) + '"><button type="button" role="radio" data-dpcal="g" aria-checked="' + (cal === 'g') + '">' + esc(t('dp.g')) + '</button><button type="button" role="radio" data-dpcal="h" aria-checked="' + (cal === 'h') + '">' + esc(t('dp.h')) + '</button></div></div>' +
