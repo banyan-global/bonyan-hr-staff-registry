@@ -705,6 +705,22 @@
     if (meta) meta.replaceWith(tmp.lastChild);
     if (focusKey) { var s = $('.dp[data-dp="' + path + '"] [data-dpk="' + focusKey + '"]'); if (s) s.focus(); }
   }
+  /* تحديث نصّ المعلومة (العمر/الصلاحية) في مكانه دون إعادة بناء الحقل */
+  function dpMeta(path) {
+    var host = $('.dp[data-dp="' + path + '"]'); if (!host) return;
+    var fe = host.closest('.field'), m = fe && $('[data-meta="' + path + '"]', fe);
+    if (m) m.innerHTML = dateMeta(fieldOf(path), getVal(path));
+  }
+  /* تحديث خيارات «اليوم» وحدها (يتغيّر عددها بتغيّر الشهر/السنة/التقويم) دون المساس بقائمتَي الشهر والسنة — يمنع إغلاق قائمة الجوال المفتوحة */
+  function dpSyncDays(path) {
+    var host = $('.dp[data-dp="' + path + '"]'); if (!host) return;
+    var ds = $('[data-dpk="d"]', host); if (!ds) return;
+    var cal = calPref(), p = (DPP[path] && DPP[path].cal === cal) ? DPP[path] : dpParts(path, getVal(path));
+    var nd = cal === 'h' ? hDays(p.y, p.m) : gDays(p.y, p.m);
+    if (ds.options.length - 1 === nd) return;
+    var opt = function (val, lbl, sel) { return '<option value="' + val + '"' + (sel ? ' selected' : '') + '>' + esc(lbl) + '</option>'; };
+    ds.innerHTML = opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('');
+  }
   function dpChange(sel) {
     var host = sel.closest('.dp'), path = host.getAttribute('data-dp'), cal = calPref();
     var p = DPP[path] = DPP[path] && DPP[path].cal === cal ? DPP[path] : dpParts(path, getVal(path));
@@ -718,7 +734,9 @@
     else if (getVal(path)) onValue(path, '', false);
     var fe = host.closest('.field');
     if (fe && iso && state.errors[path] === '') { fe.classList.remove('has-err'); var er = $('.err', fe); if (er) er.textContent = ''; }
-    dpRefresh(path, sel.getAttribute('data-dpk'));
+    /* تحديث في المكان بدل إعادة بناء الحقل: لا نستبدل القائمة التي لمسها المستخدم ولا نستدعي focus (كان يُغلق قائمة الجوال فجأة) */
+    if (sel.getAttribute('data-dpk') !== 'd') dpSyncDays(path);
+    dpMeta(path);
   }
   function dpSetCal(cal) {
     if (calPref() === cal) return;
