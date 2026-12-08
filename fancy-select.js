@@ -45,7 +45,7 @@
     pop.dir = getComputedStyle(sel).direction || document.documentElement.dir || 'rtl';
     var dark = (function (c) { var m = c.match(/\d+/g); if (!m) return false; return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) < 140; })(cs.color) === false;
     pop.classList.toggle('fs-dark', dark);
-    var many = opts.length > 8;
+    var many = opts.length > 8 && !sel.hasAttribute('data-nosearch');
     pop.innerHTML = (many ? '<div class="fs-q"><input type="search" placeholder="ابحث في الخيارات" aria-label="بحث في الخيارات" autocomplete="off"></div>' : '') + '<div class="fs-list"></div>';
     document.body.appendChild(pop);
     var list = pop.querySelector('.fs-list'), q = pop.querySelector('.fs-q input'), act = -1, shown = [];

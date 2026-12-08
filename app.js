@@ -685,11 +685,11 @@
     var nd = cal === 'h' ? hDays(p.y, p.m) : gDays(p.y, p.m);
     var inv = err ? ' aria-invalid="true"' : '';
     var opt = function (val, lbl, sel) { return '<option value="' + val + '"' + (sel ? ' selected' : '') + '>' + esc(lbl) + '</option>'; };
-    var dd = '<select class="inp dp-s" data-native data-dpk="d" aria-label="' + esc(t('dp.day')) + '"' + inv + '>' + opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('') + '</select>';
-    var mm = '<select class="inp dp-s dp-m" data-native data-dpk="m" aria-label="' + esc(t('dp.month')) + '"' + inv + '>' + opt('', t('dp.month')) + Array.apply(null, Array(12)).map(function (_, i) {
+    var dd = '<select class="inp dp-s" data-nosearch data-dpk="d" aria-label="' + esc(t('dp.day')) + '"' + inv + '>' + opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('') + '</select>';
+    var mm = '<select class="inp dp-s dp-m" data-nosearch data-dpk="m" aria-label="' + esc(t('dp.month')) + '"' + inv + '>' + opt('', t('dp.month')) + Array.apply(null, Array(12)).map(function (_, i) {
       return opt(i + 1, dispNum(('0' + (i + 1)).slice(-2)) + ' · ' + (cal === 'h' ? (HMONTHS[L] || HMONTHS.en)[i] : gMonthName(i, L)), p.m === i + 1);
     }).join('') + '</select>';
-    var yr = '<select class="inp dp-s" data-native data-dpk="y" aria-label="' + esc(t('dp.year')) + '"' + inv + '>' + opt('', t('dp.year')) + years.map(function (y) { return opt(y, dispNum(y) + (cal === 'h' ? (L === 'ar' ? ' هـ' : ' AH') : ''), p.y === y); }).join('') + '</select>';
+    var yr = '<select class="inp dp-s" data-nosearch data-dpk="y" aria-label="' + esc(t('dp.year')) + '"' + inv + '>' + opt('', t('dp.year')) + years.map(function (y) { return opt(y, dispNum(y) + (cal === 'h' ? (L === 'ar' ? ' هـ' : ' AH') : ''), p.y === y); }).join('') + '</select>';
     return '<div class="dp' + (cal === 'h' ? ' is-h' : '') + '" data-dp="' + esc(path) + '" id="' + id + '" role="group"' + desc + '>' +
       '<div class="dp-row">' + dd + mm + yr + '</div>' +
       '<div class="dp-cal" role="radiogroup" aria-label="' + esc(t('dp.cal')) + '"><button type="button" role="radio" data-dpcal="g" aria-checked="' + (cal === 'g') + '">' + esc(t('dp.g')) + '</button><button type="button" role="radio" data-dpcal="h" aria-checked="' + (cal === 'h') + '">' + esc(t('dp.h')) + '</button></div></div>' +
@@ -721,6 +721,25 @@
     var opt = function (val, lbl, sel) { return '<option value="' + val + '"' + (sel ? ' selected' : '') + '>' + esc(lbl) + '</option>'; };
     ds.innerHTML = opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('');
   }
+  /* إعادة بناء خيارات القوائم في مكانها (عند تبديل التقويم) دون استبدال عناصر <select> — يبقي fancy-select متّسقًا */
+  function dpRebuild(host) {
+    var path = host.getAttribute('data-dp'), f = fieldOf(path), cal = calPref(), L = state.lang;
+    var p = dpParts(path, getVal(path)), span = yearSpan(f), y0 = span[0], y1 = span[1];
+    if (cal === 'h') { var ha = hParts(y0 + '-06-30'), hb = hParts(y1 + '-06-30'); y0 = ha ? ha.y : y0; y1 = hb ? hb.y : y1; }
+    var step = y0 > y1 ? -1 : 1, years = [];
+    for (var yy = y0; step > 0 ? yy <= y1 : yy >= y1; yy += step) years.push(yy);
+    if (p.y && years.indexOf(p.y) < 0) years.push(p.y);
+    var nd = cal === 'h' ? hDays(p.y, p.m) : gDays(p.y, p.m);
+    var opt = function (val, lbl, sel) { return '<option value="' + val + '"' + (sel ? ' selected' : '') + '>' + esc(lbl) + '</option>'; };
+    var ds = $('[data-dpk="d"]', host), ms = $('[data-dpk="m"]', host), ys = $('[data-dpk="y"]', host);
+    if (ds) ds.innerHTML = opt('', t('dp.day')) + Array.apply(null, Array(nd)).map(function (_, i) { return opt(i + 1, dispNum(i + 1), p.d === i + 1); }).join('');
+    if (ms) ms.innerHTML = opt('', t('dp.month')) + Array.apply(null, Array(12)).map(function (_, i) { return opt(i + 1, dispNum(('0' + (i + 1)).slice(-2)) + ' · ' + (cal === 'h' ? (HMONTHS[L] || HMONTHS.en)[i] : gMonthName(i, L)), p.m === i + 1); }).join('');
+    if (ys) ys.innerHTML = opt('', t('dp.year')) + years.map(function (y) { return opt(y, dispNum(y) + (cal === 'h' ? (L === 'ar' ? ' هـ' : ' AH') : ''), p.y === y); }).join('');
+    host.classList.toggle('is-h', cal === 'h');
+    var cg = $('[data-dpcal="g"]', host), ch = $('[data-dpcal="h"]', host);
+    if (cg) cg.setAttribute('aria-checked', cal === 'g'); if (ch) ch.setAttribute('aria-checked', cal === 'h');
+    dpMeta(path);
+  }
   function dpChange(sel) {
     var host = sel.closest('.dp'), path = host.getAttribute('data-dp'), cal = calPref();
     var p = DPP[path] = DPP[path] && DPP[path].cal === cal ? DPP[path] : dpParts(path, getVal(path));
@@ -744,7 +763,7 @@
     saveDraft();
     var y = window.scrollY, fid = document.activeElement && document.activeElement.closest && document.activeElement.closest('.dp');
     var fpath = fid && fid.getAttribute('data-dp');
-    $$('.dp[data-dp]').forEach(function (h) { dpRefresh(h.getAttribute('data-dp')); });
+    $$('.dp[data-dp]').forEach(dpRebuild);
     window.scrollTo(0, y);
     if (fpath) { var b = $('.dp[data-dp="' + fpath + '"] [data-dpcal="' + cal + '"]'); if (b) b.focus(); }
   }
