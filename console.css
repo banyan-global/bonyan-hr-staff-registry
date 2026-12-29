@@ -3149,3 +3149,33 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .pcovc.sk .pcovc-ic{background:var(--well)}
 .pcovc.sk .pcovc-n b{color:var(--faint)}
 @media(max-width:720px){.pcover{grid-template-columns:repeat(2,1fr)}.sgp-sep{display:none}}
+
+/* ===== مركز الوثائق: جدول بعرض كامل بلا تمرير أفقي + تنسيق القيم ===== */
+.docs-tw { overflow-x: visible; }
+.docs-tw table { table-layout: fixed; width: 100%; }
+.docs-tw th, .docs-tw td { padding: 11px 14px; white-space: normal; vertical-align: middle; }
+.docs-tw .c-who { width: 34%; }
+.docs-tw .c-kind { width: 13%; font-weight: 700; }
+.docs-tw .c-no { width: 18%; }
+.docs-tw .c-date { width: 14%; }
+.docs-tw .c-st { width: 15%; }
+.docs-tw .c-act { width: 60px; text-align: center; }
+.docs-tw .person { min-width: 0; }
+.docs-tw .person > div { min-width: 0; }
+.docs-tw .person b { font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.docs-tw .person span { display: block; font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.docs-tw .c-no .num { font-variant-numeric: tabular-nums; letter-spacing: .02em; overflow-wrap: anywhere; word-break: break-word; color: var(--mute); }
+.docs-tw .c-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.docs-tw .c-st .pill { white-space: normal; height: auto; min-height: 26px; line-height: 1.35; padding-top: 4px; padding-bottom: 4px; }
+.docs-tw .ib-rm { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--gold-ink); cursor: pointer; }
+.docs-tw .ib-rm:hover { background: var(--gold-wash); border-color: var(--gold); }
+.docs-tw .ib-rm svg.i { width: 16px; height: 16px; }
+/* عند الضيق الشديد (جوال) يُسمح بالتمرير بدل تكدّس الأعمدة */
+@media (max-width: 760px) {
+  .docs-tw { overflow-x: auto; }
+  .docs-tw table { table-layout: auto; min-width: 640px; }
+  .docs-tw th, .docs-tw td { white-space: nowrap; }
+  .docs-tw .person span { max-width: 160px; }
+}
+/* بطاقة «حسب نوع الوثيقة» بعرض كامل: أعمدة متعددة متجاوبة */
+.docs-kinds { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px 28px; }

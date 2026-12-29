@@ -151,6 +151,7 @@ function rng(a, b) { return fd(a, { day: 'numeric', month: 'short' }) + (b && +b
 
 /* ---------- navigation ---------- */
 var view = 'home', screen = 'loading', cur = '', ptab = 'over', filt = { q: '', ent: '', cc: '', st: 'all' }, bucket = 'warn', openG = null, lTab = 'in', lMode = 'login', lStep = 0, atab = 'self';
+var DOCF = { q: '', kind: '', ent: '' };
 var PFIN = { yr: 0 };
 /* مصدر الدخول: من زر البريد (?src=...) أو من المنصة مباشرة — يُحفظ ليبقى بعد تسجيل الدخول */
 var ENTRY_SRC = '';
@@ -229,18 +230,50 @@ function calHTML() {
 
 VIEWS.documents = function () {
   var all = []; STAFF.forEach(function (s) { s.docs.forEach(function (d) { all.push({ s: s, d: d }); }); });
+  /* التصفية: البحث والجهة يؤثّران على البطاقات والجدول، ونوع الوثيقة يُصفّي الجدول */
+  var q = DOCF.q.trim().toLowerCase();
+  var base = all.filter(function (x) {
+    if (DOCF.ent && x.s.ent.v !== DOCF.ent) return false;
+    if (q && (x.s.name + ' ' + (x.d.no || '') + ' ' + x.s.ref + ' ' + x.s.ent.n + ' ' + x.d.t).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
   var B = [['bad', 'منتهية', 'garnet', 'alert'], ['warn', 'خلال ٣٠ يومًا', 'gold', 'clock'], ['info', 'خلال ٩٠ يومًا', 'sapphire', 'calendar'], ['ok', 'سارية', 'emerald', 'check'], ['nofile', 'بلا ملف مرفوع', 'slate', 'file']];
-  var by = { bad: [], warn: [], info: [], ok: [], nofile: [] }; all.forEach(function (x) { by[st(x.d.days)].push(x); if (!x.d.file && !x.d.opt) by.nofile.push(x); });
-  var rows = by[bucket].sort(function (a, b) { return a.d.days - b.d.days; });
-  var types = {}; all.forEach(function (x) { var t = types[x.d.t] = types[x.d.t] || { n: 0, bad: 0, warn: 0 }; t.n++; if (x.d.days < 0) t.bad++; else if (x.d.days <= 30) t.warn++; });
-  var tbl = rows.length ? '<div class="tw"><table><thead><tr><th>المنسوب</th><th>الوثيقة</th><th>الرقم</th><th>تاريخ الانتهاء</th><th>الحالة</th><th></th></tr></thead><tbody>' +
-    rows.map(function (x) { return '<tr class="click" data-open="' + x.s.ref + '"><td><div class="person">' + av(x.s) + '<div><b>' + esc(x.s.name) + '</b><span>' + esc(x.s.c.n + '، ' + x.s.ent.n) + '</span></div></div></td><td>' + x.d.t + '</td><td><span class="ltr">' + esc(x.d.no || '—') + '</span></td><td>' + fdx(x.d.exp) + '</td><td><span class="pill ' + (x.d.file && bucket !== 'nofile' ? st(x.d.days) : 'bad') + '"><i></i>' + (bucket === 'nofile' ? 'الملف غير مرفوع' : dl(x.d.days)) + '</span></td><td>' + (can('mail') && (x.d.days <= 90 || bucket === 'nofile') ? '<button class="btn sm" data-msgdoc="' + x.s.ref + '" data-stop="1">' + ic('send') + 'تذكير</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">لا توجد وثائق في هذه الفئة.</div>';
+  var by = { bad: [], warn: [], info: [], ok: [], nofile: [] }; base.forEach(function (x) { by[st(x.d.days)].push(x); if (!x.d.file && !x.d.opt) by.nofile.push(x); });
+  var rows = by[bucket].filter(function (x) { return !DOCF.kind || x.d.t === DOCF.kind; }).sort(function (a, b) { return a.d.days - b.d.days; });
+  var types = {}; base.forEach(function (x) { var t = types[x.d.t] = types[x.d.t] || { n: 0, bad: 0, warn: 0 }; t.n++; if (x.d.days < 0) t.bad++; else if (x.d.days <= 30) t.warn++; });
+  var allKinds = {}; all.forEach(function (x) { allKinds[x.d.t] = (allKinds[x.d.t] || 0) + 1; });
+  var kindOpts = [{ v: '', n: 'كل الوثائق', ic: 'pass' }].concat(Object.keys(allKinds).map(function (k) { return { v: k, n: k, ic: (k === 'العقد' ? 'doc' : 'pass'), k: allKinds[k] }; }));
+  var entName = (ENT.filter(function (e) { return e.v === DOCF.ent; })[0] || {}).n;
+  var hasF = !!(DOCF.q.trim() || DOCF.kind || DOCF.ent);
+  var tbar = '<section class="pn tbar"><div class="fbar">' +
+    fsearch('dq', DOCF.q, 'ابحث بالاسم أو رقم الوثيقة أو الجهة', 'بحث في الوثائق') +
+    ssel('dkind', kindOpts, DOCF.kind, 'كل الوثائق', function (v) { DOCF.kind = v; render(); }, 'نوع الوثيقة', 'الوثيقة') +
+    ssel('dent', entOpts(true, true), DOCF.ent, 'كل الجهات', function (v) { DOCF.ent = v; render(); }, 'الجهة', 'الجهة') +
+    '</div><div class="frow">' +
+    fchips([[DOCF.q.trim() ? 'بحث: ' + DOCF.q.trim() : '', function () { DOCF.q = ''; }], [DOCF.kind ? 'الوثيقة: ' + DOCF.kind : '', function () { DOCF.kind = ''; }], [entName ? 'الجهة: ' + entName : '', function () { DOCF.ent = ''; }]]) +
+    '<span class="fcount"><b>' + rows.length + '</b> وثيقة في هذه الفئة' + (hasF ? ' · ' + base.length + ' بعد التصفية' : '') + '</span>' +
+    '</div></section>';
+  var tbl = rows.length ? '<div class="tw docs-tw"><table class="doc-t"><thead><tr><th>المنسوب</th><th>الوثيقة</th><th>الرقم</th><th>تاريخ الانتهاء</th><th>الحالة</th><th aria-label="تذكير"></th></tr></thead><tbody>' +
+    rows.map(function (x) {
+      var canR = can('mail') && (x.d.days <= 90 || bucket === 'nofile');
+      return '<tr class="click" data-open="' + x.s.ref + '">' +
+        '<td class="c-who"><div class="person">' + av(x.s) + '<div><b>' + esc(x.s.name) + '</b><span>' + esc(x.s.c.n + '، ' + x.s.ent.n) + '</span></div></div></td>' +
+        '<td class="c-kind">' + x.d.t + '</td>' +
+        '<td class="c-no"><span class="ltr num">' + esc(x.d.no || '—') + '</span></td>' +
+        '<td class="c-date">' + fdx(x.d.exp) + '</td>' +
+        '<td class="c-st"><span class="pill ' + (x.d.file && bucket !== 'nofile' ? st(x.d.days) : 'bad') + '"><i></i>' + (bucket === 'nofile' ? 'الملف غير مرفوع' : dl(x.d.days)) + '</span></td>' +
+        '<td class="c-act">' + (canR ? '<button class="ib-rm" data-msgdoc="' + x.s.ref + '" data-stop="1" title="إرسال تذكير" aria-label="إرسال تذكير">' + ic('send') + '</button>' : '') + '</td>' +
+        '</tr>';
+    }).join('') + '</tbody></table></div>' : '<div class="empty">لا توجد وثائق في هذه الفئة' + (hasF ? ' بعد التصفية' : '') + '.</div>';
+  var typesBars = '<div class="pb bars docs-kinds">' + Object.keys(types).sort(function (a, b) { return types[b].n - types[a].n; }).map(function (k) { var t = types[k];
+    return '<div class="brow"><span class="cc">' + ic(k === 'العقد' ? 'doc' : 'pass') + '</span><div><div class="nm">' + k + '<span>' + (t.bad ? t.bad + ' منتهية' : t.warn ? t.warn + ' قريبة' : 'سليمة') + '</span></div><div class="tr"><i style="width:' + (t.bad / t.n * 100) + '%;background:var(--c-bad)"></i><i style="width:' + (t.warn / t.n * 100) + '%;background:var(--c-warn)"></i><i style="flex:1;background:var(--c-ok);opacity:.6"></i></div></div><span class="v">' + t.n + '</span></div>'; }).join('') + '</div>';
+  var bName = B.filter(function (x) { return x[0] === bucket; })[0][1];
   return ptitle('مركز الوثائق', all.length + ' وثيقة مسجّلة: جوازات وهويات وإقامات وتصاريح عمل وعقود. كل أحد تصل الموارد البشرية قائمة بما ينتهي خلال ٦٠ يومًا.', can('mail') ? '<button class="btn goldb" data-act="remindAll">' + ic('send') + 'تذكير أصحاب الوثائق المنتهية</button>' : ro()) +
+    tbar +
     '<div class="tabs2">' + B.map(function (x) { return '<button class="stat" data-bucket="' + x[0] + '" aria-pressed="' + (bucket === x[0]) + '">' + tile(x[2], x[3]) + '<div><b>' + by[x[0]].length + '</b><span>' + x[1] + '</span></div></button>'; }).join('') + '</div>' +
     pn('sapphire', 'calendar', 'تقويم الانتهاء', 'اضغط أي مربع لفتح ملف صاحبه', '', calHTML()) +
-    '<div class="grid g21">' + pn('garnet', 'pass', B.filter(function (x) { return x[0] === bucket; })[0][1], rows.length + ' وثيقة، الأقرب انتهاءً أولًا', '', tbl) +
-    pn('teal', 'pie', 'حسب نوع الوثيقة', '', '', '<div class="pb bars">' + Object.keys(types).sort(function (a, b) { return types[b].n - types[a].n; }).map(function (k) { var t = types[k];
-      return '<div class="brow"><span class="cc">' + ic(k === 'العقد' ? 'doc' : 'pass') + '</span><div><div class="nm">' + k + '<span>' + (t.bad ? t.bad + ' منتهية' : t.warn ? t.warn + ' قريبة' : 'سليمة') + '</span></div><div class="tr"><i style="width:' + (t.bad / t.n * 100) + '%;background:var(--c-bad)"></i><i style="width:' + (t.warn / t.n * 100) + '%;background:var(--c-warn)"></i><i style="flex:1;background:var(--c-ok);opacity:.6"></i></div></div><span class="v">' + t.n + '</span></div>'; }).join('') + '</div>') + '</div>';
+    pn('garnet', 'pass', bName, rows.length + ' وثيقة، الأقرب انتهاءً أولًا', '', tbl) +
+    pn('teal', 'pie', 'حسب نوع الوثيقة', '', '', typesBars);
 };
 
 
@@ -434,6 +467,7 @@ function bind() {
   app.querySelectorAll('[data-appr]').forEach(function (el) { el.onclick = function () { decide(el.dataset.appr, true); }; });
   app.querySelectorAll('[data-rej]').forEach(function (el) { el.onclick = function () { decide(el.dataset.rej, false); }; });
   var fq = $('#fq'); if (fq) fq.oninput = function () { filt.q = fq.value; var p = fq.selectionStart; render(); var f2 = $('#fq'); f2.focus(); f2.setSelectionRange(p, p); };
+  var dq = $('#dq'); if (dq) dq.oninput = function () { DOCF.q = dq.value; var p = dq.selectionStart; render(); var d2 = $('#dq'); if (d2) { d2.focus(); try { d2.setSelectionRange(p, p); } catch (e) { } } };
   var fe = $('#fent'); if (fe) fe.onchange = function () { filt.ent = fe.value; render(); };
   var fc = $('#fcc'); if (fc) fc.onchange = function () { filt.cc = fc.value; render(); };
   var fw = $('#fwho'); if (fw) fw.onchange = function () { $('#tlbox').innerHTML = tlHTML(20, fw.value); $('#tlbox').querySelectorAll('[data-open]').forEach(function (el) { el.onclick = function () { openRec(el.dataset.open); }; }); };
